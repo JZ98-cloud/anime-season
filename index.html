@@ -133,7 +133,11 @@ textarea{width:100%;padding:10px 12px;line-height:1.5;resize:vertical}
 @keyframes thud{to{opacity:1;transform:rotate(-14deg) scale(1)}}
 @keyframes shake{25%{transform:translate(-7px,3px)}50%{transform:translate(6px,-4px)}75%{transform:translate(-3px,2px)}}
 @keyframes flash{20%{opacity:.5}to{opacity:0}}
-@media(prefers-reduced-motion:reduce){.mc{animation:none}}@media(min-width:700px){.pp .minis{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}}.pk h2 .lk{font-size:15px;font-weight:600;color:var(--red)}.pkh{margin:24px 0 0}.pnote{margin-top:28px}
+.fx{position:fixed;left:50%;top:42%;z-index:65;width:180px;height:180px;margin:-90px 0 0 -90px;display:grid;place-items:center;border:6px double #ff3b30;border-radius:50%;background:rgba(26,4,12,.9);color:#ff3b30;font:900 54px/1 "Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","Noto Serif SC",serif;text-shadow:0 0 16px rgba(255,59,48,.85);box-shadow:0 0 34px rgba(255,59,48,.45);opacity:0;pointer-events:none;transform:rotate(-14deg) scale(3)}
+.fx.on{animation:fx 1.2s ease-out forwards}
+.fx.dim{border-color:#a585e6;color:#cbb2ff;background:rgba(14,6,24,.9);text-shadow:0 0 16px rgba(165,133,230,.9);box-shadow:0 0 34px rgba(110,70,180,.5)}
+@keyframes fx{0%{opacity:0;transform:rotate(-14deg) scale(3);animation-timing-function:cubic-bezier(.2,1.45,.45,1)}30%{opacity:1;transform:rotate(-14deg) scale(1)}78%{opacity:1;transform:rotate(-14deg) scale(1)}to{opacity:0;transform:rotate(-14deg) scale(.97)}}
+@media(prefers-reduced-motion:reduce){.mc{animation:none}.fx{display:none}}@media(min-width:700px){.pp .minis{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}}.pk h2 .lk{font-size:15px;font-weight:600;color:var(--red)}.pkh{margin:24px 0 0}.pnote{margin-top:28px}
 .gh{display:flex;align-items:baseline;gap:10px;font-size:18px;margin:28px 0 14px;padding-top:12px;border-top:2px solid var(--ink)}
 .gh small{font-size:13px;color:var(--mute);font-weight:400}
 .gh.now{border-color:var(--red);color:var(--red)}
@@ -241,7 +245,7 @@ details.bk textarea{margin-top:12px}
 .links{display:flex;flex-wrap:wrap;gap:6px 20px;margin:26px 0 0;font-size:15px}
 .toast{position:fixed;left:50%;bottom:calc(82px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:12px;font-size:15px}
 .toast span{padding:6px 0}
-.toast button{min-height:38px;border:0;border-radius:8px;background:transparent;color:var(--red);font-weight:700;padding:0 12px}
+.toast span{min-width:0}.toast button{flex:none;white-space:nowrap;min-height:38px;border:0;border-radius:8px;background:transparent;color:var(--red);font-weight:700;padding:0 12px}
 @media(min-width:900px){.toast{bottom:28px}}
 </style>
 </head>
@@ -261,6 +265,7 @@ details.bk textarea{margin-top:12px}
 </main>
 <div id="sheet" class="sheet" hidden><div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT" tabindex="-1"></div></div>
 <div id="rite" class="rite" hidden><div class="rite-in" role="dialog" aria-modal="true" aria-labelledby="riteT" tabindex="-1"></div></div>
+<div id="fx" class="fx" aria-hidden="true"></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
 {
@@ -275,7 +280,7 @@ const WD=['周日','周一','周二','周三','周四','周五','周六'],DAY=86
 const PRESET=['神作','补番','画面好','剧情好','音乐好','慢热','下饭','和朋友一起看'];
 const KT={g:'类型',t:'标签',s:'制作',o:'原作'};
 const store={get(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}}};
-let A=[],byId=new Map(),SEASONS=[],META=null,PA=[],PSTATE='',PL=null,PMETA=null,PYEARS=[],SER=new Map(),riteId=null,riteFocus=null,E={},daily=null,ready=false,mode='wait',slow=false,DB=null,base='',S=null,ver=0,mc=null,sheetId=null,lastFocus=null,undoFn=null,toastT=0,noteT=0,dailyFor='',askOut='',asking=false,loadMsg='正在载入番剧数据…';
+let A=[],byId=new Map(),SEASONS=[],META=null,PA=[],PSTATE='',PL=null,PMETA=null,PYEARS=[],SER=new Map(),riteId=null,riteFocus=null,fxT=0,E={},daily=null,ready=false,mode='wait',slow=false,DB=null,base='',S=null,ver=0,mc=null,sheetId=null,lastFocus=null,undoFn=null,toastT=0,noteT=0,dailyFor='',askOut='',asking=false,loadMsg='正在载入番剧数据…';
 const ui=Object.assign({view:'today',season:'',fmt:'all',my:'all',sort:'pop',group:false,mst:'all',msort:'u',year:'',pfmt:'all',psort:'pop',pmy:'all',pgroup:false},store.get(':ui',{}),{q:'',genre:'',mtag:'',qr:false,askq:'',pq:'',pgenre:'',pn:0});
 const saveUI=()=>store.set(':ui',{season:ui.season,fmt:ui.fmt,sort:ui.sort,group:ui.group,my:ui.my,msort:ui.msort,mst:ui.mst,year:ui.year,pfmt:ui.pfmt,psort:ui.psort,pmy:ui.pmy,pgroup:ui.pgroup});
 const skip=new Set(store.get(':skip',[]));
@@ -399,13 +404,13 @@ function vToday(){const d=new Date();if(!A.length)return loading('今日推荐')
  return h+todayAir()+upcoming()+askHTML()+'</div>'}
 function picks(){const t=todayKey(),ids=(daily&&daily.date===t?daily.ids:choose(new Set(),t+':0')).filter(id=>byId.has(id));
  const vis=ids.filter(id=>{const e=E[id];return!e||!e.sc&&(!e.st||e.st==='plan')}).map(id=>byId.get(id));
- if(!vis.length)return'<div class="hero msg lift"><p>今天的推荐你都处理完了。</p><button class="btn pri" data-act="more">再来一批</button></div>';
+ if(!vis.length)return'<div class="hero msg lift"><p>今日之选，已尽数裁决。</p><button class="btn pri" data-act="more">再来一批</button></div>';
  return`<div class="tgrid">${pick(vis[0],1)}${vis.length>1?`<div class="side"><h2>还可以看看</h2><div class="minis">${vis.slice(1).map(a=>pick(a,0)).join('')}</div></div>`:''}</div>`}
 function pick(a,hero,x){const e=E[a.id]||{},w=why(a),L=[];
  if(w.pre)L.push(`续作：前作《${esc(T(byId.get(w.pre)))}》你${E[w.pre].sc?'打了 '+E[w.pre].sc+' 分':'看过'}`);
  if(w.feat.length)L.push(`你偏爱 <b>${w.feat.map(esc).join(' · ')}</b>`);
  if(w.like&&hero)L.push(`和你打了 ${E[w.like].sc} 分的《${esc(T(byId.get(w.like)))}》很像`);
- return`<article class="${hero?'hero pick lift':'mini'}"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,hero?'<span class="stamp">今日<br>之选</span>':'')}</button>
+ return`<article class="${hero?'hero pick lift':'mini'}"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,hero?'<span class="stamp">命运<br>之选</span>':'')}</button>
  <div class="pb"><h3><button class="lk" data-act="open" data-id="${a.id}"><span>${esc(T(a))}</span></button></h3><p class="mt">${esc([seaName(a.s),FMT[a.f],a.stu[0],when(a)].filter(Boolean).join(' · '))}</p>
  ${L.slice(0,hero?3:1).map(l=>`<p class="why">${l}</p>`).join('')}${hero?`<div class="g">${a.g.concat(a.t.slice(0,4).map(t=>t[0])).map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
  <div class="acts">${e.st==='plan'?'<span class="ok">已在想看清单</span>':`<button class="btn pri" data-act="st" data-v="plan" data-id="${a.id}">想看</button>`}<button class="btn" data-act="st" data-v="x" data-id="${a.id}">不感兴趣</button></div></div>${x||''}</article>`}
@@ -413,7 +418,7 @@ function qrList(){const c=seaIdx(curSea());return A.filter(a=>!E[a.id]&&!skip.ha
 function qrCard(){const a=qrList()[0],n=model().n;
  if(!a)return'<div class="hero msg lift"><p>能快速打分的热门番都过了一遍。</p><button class="btn" data-act="qr-off">回到今日推荐</button></div>';
  const B=[['10','超爱 10',1],['8','不错 8'],['6','一般 6'],['drop','弃了'],['plan','想看'],['skip','没看过']];
- return`<article class="hero pick lift"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,'')}</button><div class="pb"><p class="kick2">你看过这部吗？</p><h3>${esc(T(a))}</h3>
+ return`<article class="hero pick lift"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,'')}</button><div class="pb"><p class="kick2">汝可曾见证此作？</p><h3>${esc(T(a))}</h3>
  <p class="mt">${esc([seaName(a.s),FMT[a.f],a.stu[0]].filter(Boolean).join(' · '))}</p><div class="g">${a.g.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
  <div class="qrb">${B.map(([v,l,p])=>`<button class="btn${p?' pri':''}" data-act="qr" data-v="${v}" data-id="${a.id}">${l}</button>`).join('')}</div>
  <p class="mt">${n<3?`再标记 ${3-n} 部就能生成推荐`:`已经标记了 ${n} 部，推荐会越来越准`}</p></div></article>`}
@@ -607,15 +612,20 @@ async function translate(){const a=byId.get(sheetId),b=$('#trb'),o=$('#trOut');i
   const t=String(r&&r.text||'').trim();if(sheetId===a.id){o.textContent=t;b.hidden=true}if(t&&ready)setEntry(a.id,{tr:t},true)}
  catch(e){if(sheetId!==a.id)return;b.disabled=false;b.textContent=e&&e.code==='rate_limited'?'请求太频繁，稍后再试':'翻译失败，点此重试';if(e&&e.code==='not_granted')b.hidden=true}}
 function addTag(id,t){t=String(t||'').trim().replace(/\s+/g,' ').slice(0,16);if(!t||!guard())return;const tags=[...(E[id]?.tags||[])];if(tags.includes(t))return;if(tags.length>=20){toast('一部番最多 20 个标签');return}tags.push(t);setEntry(id,{tags})}
+/* 中二台词: what the page says back when you mark or rate a show */
+const chuu={plan:t=>`《${t}》已列入吾之征伐名录`,watching:t=>`契约缔结！吾将与《${t}》同行至终焉`,done:t=>`《${t}》已刻入记忆之书`,hold:t=>`《${t}》暂且封存，待吾归来`,drop:t=>`《${t}》已被放逐至虚空`,x:t=>`《${t}》已从命运中抹去，此后少推此类`,off:t=>`《${t}》的刻印已消散`};
+const chuuSc=(t,n)=>!n?`收回裁决，《${t}》的评分已消散`:n>=10?`神作认定！《${t}》永载吾之史册`:n>=9?`《${t}》……吾之灵魂为之震颤`:n>=8?`《${t}》，配得上吾之认可`:n>=7?`《${t}》尚可一观，吾记下了`:n>=5?`《${t}》……平庸，未能撼动吾之魔眼`:n>=3?`哼，《${t}》不过如此`:`《${t}》已被列为吾之黑历史`;
+/* a stamp that slams down in the middle of the screen: 神作 for a 10, 放逐 (dim) for a drop */
+function fx(txt,dim){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const f=$('#fx');f.className='fx';void f.offsetWidth;f.textContent=txt;f.className='fx on'+(dim?' dim':'');clearTimeout(fxT);fxT=setTimeout(()=>{f.className='fx'},1300)}
 function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button data-act="undo">撤销</button>':''}`;t.hidden=false;undoFn=undo||null;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;undoFn=null},4500)}
 
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,id=+b.dataset.id,v=b.dataset.v;
  if(act==='open')openSheet(id);
  else if(act==='close')closeSheet();
- else if(act==='st'){if(!guard())return;const nv=E[id]?.st===v?null:v,prev=setEntry(id,{st:nv});if(nv==='x')toast('好的，以后少推这类',()=>restore(id,prev));else if(nv==='plan'&&!sheetId)toast('已加入想看',()=>restore(id,prev))}
- else if(act==='sc'){if(!guard())return;const a=byId.get(id),e=E[id]||{},n=+v,p={sc:e.sc===n?null:n};if(p.sc&&(!e.st||e.st==='x'||e.st==='plan'))p.st=airing(a)?'watching':'done';setEntry(id,p)}
+ else if(act==='st'){if(!guard())return;const a=byId.get(id),nv=E[id]?.st===v?null:v,prev=setEntry(id,{st:nv});if(a)toast((nv?chuu[nv]:chuu.off)(T(a)),()=>restore(id,prev));if(nv==='drop')fx('放逐',1)}
+ else if(act==='sc'){if(!guard())return;const a=byId.get(id),e=E[id]||{},n=+v,p={sc:e.sc===n?null:n};if(p.sc&&(!e.st||e.st==='x'||e.st==='plan'))p.st=airing(a)?'watching':'done';const prev=setEntry(id,p);toast(chuuSc(T(a),p.sc),()=>restore(id,prev));if(p.sc===10)fx('神作')}
  else if(act==='qr'){const a=byId.get(id);if(!a)return;if(v==='skip'){skip.add(id);store.set(':skip',[...skip].slice(-600));render();return}if(!guard())return;
-  const prev=setEntry(id,v==='drop'||v==='plan'?{st:v}:{st:airing(a)?'watching':'done',sc:+v});toast('已记下《'+T(a)+'》',()=>restore(id,prev))}
+  const prev=setEntry(id,v==='drop'||v==='plan'?{st:v}:{st:airing(a)?'watching':'done',sc:+v});toast(v==='drop'||v==='plan'?chuu[v](T(a)):chuuSc(T(a),+v),()=>restore(id,prev));if(v==='10')fx('神作');else if(v==='drop')fx('放逐',1)}
  else if(act==='more')reroll();
  else if(act==='qr-on'||act==='qr-off'){ui.qr=act==='qr-on';render();window.scrollTo(0,0)}
  else if(act==='sea'){ui.season=v;ui.q='';ui.genre='';saveUI();render()}

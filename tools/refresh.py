@@ -5,6 +5,9 @@
 # Every download is cached in WORKDIR, so an interrupted run can simply be started again with the same WORKDIR.
 # PREVIOUS_anime.json (the currently published data/anime.json) is optional: every show in it stays in, whatever its
 # popularity now, so marked shows never drop out, and the summary lists what was added and what disappeared.
+# With --past it builds the past-years section instead: OUTDIR/past/anime.json, OUTDIR/past/meta.json and
+# OUTDIR/past/packs/<YEAR>.json with the most popular shows of each year from 1990 to 2024, plus an 'old' group for
+# everything earlier; PREVIOUS is then the published past/anime.json.  Usage: python3 -I refresh.py --past WORKDIR OUTDIR [PREVIOUS]
 import base64, datetime, glob, html, io, json, os, re, subprocess, sys, tarfile, time, unicodedata, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 try:
@@ -12,17 +15,19 @@ try:
 except ImportError:
     sys.exit('Pillow is missing: run  python3 -m pip install pillow  and start again')
 
-W, OUT = sys.argv[1], sys.argv[2]
+PAST = '--past' in sys.argv[1:]
+ARGS = [a for a in sys.argv[1:] if a != '--past']
+W, OUT = ARGS[0], ARGS[1]
 for d in ('anilist', 'bgm', 'search', 'covers', 'bdata'): os.makedirs(os.path.join(W, d), exist_ok=True)
-for d in ('data', 'packs'): os.makedirs(os.path.join(OUT, d), exist_ok=True)
+for d in (('past', 'past/packs') if PAST else ('data', 'packs')): os.makedirs(os.path.join(OUT, d), exist_ok=True)
 UA = 'Mozilla/5.0 (compatible; anime-season-app/1.0; personal use)'
 ORD = ['WINTER', 'SPRING', 'SUMMER', 'FALL']
 today = datetime.date.today()
 NEXT = today.year * 4 + (today.month - 1) // 3 + 1
 SEASONS = [f'{i // 4}-{ORD[i % 4]}' for i in range(2025 * 4, NEXT + 1)]
 prev = {}
-if len(sys.argv) > 3:
-    try: prev = {o['id']: o for o in json.load(open(sys.argv[3], encoding='utf-8')) if isinstance(o, dict) and isinstance(o.get('id'), int)}
+if len(ARGS) > 2:
+    try: prev = {o['id']: o for o in json.load(open(ARGS[2], encoding='utf-8')) if isinstance(o, dict) and isinstance(o.get('id'), int)}
     except Exception as e: print('WARNING: previous data not readable, continuing without it:', e, file=sys.stderr)
 
 def http(url, data=None, tries=5):
@@ -47,7 +52,7 @@ id idMal title{romaji native english} format status episodes duration startDate{
 tags{name rank isMediaSpoiler isGeneralSpoiler category} studios(isMain:true){nodes{name}} averageScore popularity
 coverImage{large color} description(asHtml:false) airingSchedule(perPage:1){nodes{airingAt}}}}}'''
 media = {}
-for sea in SEASONS:
+for sea in ([] if PAST else SEASONS):
     p = f'{W}/anilist/{sea}.json'
     if not os.path.exists(p):
         y, s = sea.split('-'); allm, page = [], 1
@@ -60,6 +65,60 @@ for sea in SEASONS:
         json.dump(allm, open(p, 'w', encoding='utf-8'), ensure_ascii=False); time.sleep(2.5)
     media[sea] = [m for m in json.load(open(p, encoding='utf-8')) if (m['popularity'] or 0) >= (300 if m['format'] == 'MOVIE' else 60) or m['id'] in prev]
     print('anilist', sea, len(media[sea]), flush=True)
+GROUPS = SEASONS
+
+# 1b. --past: per year, the shows that started that year, most popular first; each lands in the group of its own season's
+# year (a show starting late December can count as next year's winter), and anything from 2025 WINTER on is left to the
+# current data. Up to 100 a year (80 before 1990) with AniList popularity of at least 1000 (2000 for films, 3000 for
+# OVAs). OVAs count only before 2000: until then they were a main way anime came out, later ones are mostly extras of a
+# TV series.
+# Shows in PREVIOUS are always kept, fetched by id if they no longer make the top pages.
+PAST_FIRST, PAST_LAST = 1990, 2024
+PAST_MIN = lambda g: 60 if g == 'old' else 80 if int(g) >= 2004 else 20  # sanity floor per group (built 2026-12: 32-100)
+PAST_BGM = 0.8                                                              # share with a Bangumi match (built 2026-12: 97%)
+def sea_of(m):
+    if m.get('season') and m.get('seasonYear'): return f"{m['seasonYear']}-{m['season']}"
+    sd = m.get('startDate') or {}
+    return f"{sd['year']}-{ORD[((sd.get('month') or 1) - 1) // 3]}" if sd.get('year') else None
+if PAST:
+    GROUPS = [str(y) for y in range(PAST_LAST, PAST_FIRST - 1, -1)] + ['old']
+    QP = Q.replace('$season:MediaSeason,$year:Int,', '$from:FuzzyDateInt,$to:FuzzyDateInt,').replace(
+        'media(season:$season,seasonYear:$year,', 'media(startDate_greater:$from,startDate_lesser:$to,').replace(
+        'coverImage{large color}', 'season seasonYear coverImage{large color}')
+    QI = QP.replace('$from:FuzzyDateInt,$to:FuzzyDateInt,', '$ids:[Int],').replace('startDate_greater:$from,startDate_lesser:$to,', 'id_in:$ids,')
+    QO = QP.replace('format_in:[TV,TV_SHORT,ONA,MOVIE]', 'format_in:[TV,TV_SHORT,ONA,MOVIE,OVA]')
+    QI = QI.replace('format_in:[TV,TV_SHORT,ONA,MOVIE]', 'format_in:[TV,TV_SHORT,ONA,MOVIE,OVA]')
+    assert QP.count('$from') == 2 and QP.count('season seasonYear') == 1 and QO.count(',OVA]') == 1 and QI.count('$ids') == 2 and QI.count(',OVA]') == 1
+    ova = lambda g: g == 'old' or int(g) < 2000
+    def page_of(query, variables):
+        d = json.loads(http('https://graphql.anilist.co', {'query': query, 'variables': variables}))
+        if d.get('errors'): raise RuntimeError(d['errors'])
+        time.sleep(2.5); return d['data']['Page']
+    raw = []
+    for g in GROUPS:
+        p = f'{W}/anilist/past-{g}{"-ova" if ova(g) else ""}.json'
+        if not os.path.exists(p):
+            fr, to = (10000101, PAST_FIRST * 10000 + 101) if g == 'old' else ((int(g) - 1) * 10000 + 1231, (int(g) + 1) * 10000 + 101)
+            got = []
+            for page in range(1, 4):
+                pg = page_of(QO if ova(g) else QP, {'from': fr, 'to': to, 'page': page}); got += pg['media']
+                if not pg['pageInfo']['hasNextPage']: break
+            json.dump(got, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+        raw += json.load(open(p, encoding='utf-8'))
+    have = {m['id'] for m in raw}
+    miss = sorted(i for i in prev if i not in have)
+    for i in range(0, len(miss), 50): raw += page_of(QI, {'ids': miss[i:i + 50], 'page': 1})['media']
+    media, taken = {g: [] for g in GROUPS}, set()
+    for m in sorted(raw, key=lambda m: -(m['popularity'] or 0)):
+        s = sea_of(m)
+        if not s or m['id'] in taken: continue
+        y, k = s.split('-')
+        if int(y) * 4 + ORD.index(k) >= 2025 * 4: continue
+        g = 'old' if int(y) < PAST_FIRST else y
+        if m['id'] in prev or (len(media[g]) < (80 if g == 'old' else 100) and (m['format'] != 'OVA' or ova(g))
+                               and (m['popularity'] or 0) >= {'MOVIE': 2000, 'OVA': 3000}.get(m['format'], 1000)):
+            media[g].append(m); taken.add(m['id'])
+    for g in GROUPS: print('anilist', g, len(media[g]), flush=True)
 
 # 2. Chinese titles and Bangumi ids from bangumi-data (npm), then Bangumi search for whatever it lacks.
 bd = f'{W}/bdata/data.json'
@@ -143,7 +202,7 @@ def ymd(d):
     return f"{d['year']:04d}-{d['month']:02d}" + (f"-{d['day']:02d}" if d.get('day') else '')
 
 out, seen, packs = [], set(), {}
-for sea in SEASONS:
+for sea in GROUPS:
     for m in media[sea]:
         if m['id'] in seen: continue
         seen.add(m['id'])
@@ -154,13 +213,14 @@ for sea in SEASONS:
         tags = [[T[t['name']], t['rank']] for t in sorted(m['tags'], key=lambda t: -t['rank'])
                 if t['name'] in T and t['rank'] >= 55 and not t['isMediaSpoiler'] and not t['isGeneralSpoiler'] and t['category'] != 'Sexual Content'][:10]
         r = b.get('rating') or {}
-        rec = {'id': m['id'], 'mal': m['idMal'], 'bgm': int(bid) if bid and b.get('id') else None, 's': sea, 'zh': zh or None,
+        rec = {'id': m['id'], 'mal': m['idMal'], 'bgm': int(bid) if bid and b.get('id') else None, 's': sea_of(m) if PAST else sea, 'zh': zh or None,
                'ja': m['title']['native'], 'ro': m['title']['romaji'], 'en': m['title']['english'], 'f': m['format'], 'st': m['status'],
                'ep': m['episodes'] or (b.get('eps') or None), 'dur': m['duration'], 'src': SRC.get(m['source'] or 'OTHER', '其他'),
                'd': ymd(m['startDate']), 'e': ymd(m['endDate']), 'air': ((m.get('airingSchedule') or {}).get('nodes') or [{}])[0].get('airingAt'),
                'g': [G[g] for g in m['genres'] if g in G], 't': tags, 'stu': [n['name'] for n in m['studios']['nodes']][:2],
                'as': m['averageScore'], 'bs': r.get('score') or None, 'bn': r.get('total') or 0, 'pop': m['popularity'],
                'c': (m.get('coverImage') or {}).get('color'), 'sum': summ, 'sl': sl}
+        if PAST: rec['pk'] = sea
         p = covers.get(m['id'])
         if p:
             pk = packs.setdefault(sea, {}); rec['cv'] = [len(pk), os.path.getsize(p)]
@@ -169,22 +229,24 @@ for sea in SEASONS:
 
 # 5. Sanity checks before anything is written, then the output files and a summary.
 per = {}
-for rec in out: per[rec['s']] = per.get(rec['s'], 0) + 1
-summary = {'date': today.isoformat(), 'newest_season': SEASONS[-1], 'seasons': per, 'total': len(out),
-           'with_chinese_title': sum(1 for x in out if x['zh']), 'with_bangumi': sum(1 for x in out if x['bgm']),
-           'with_cover': sum(1 for x in out if x.get('cv'))}
+for rec in out: k = rec['pk'] if PAST else rec['s']; per[k] = per.get(k, 0) + 1
+summary = {'date': today.isoformat(), 'range': [PAST_FIRST, PAST_LAST], 'groups': per} if PAST else {'date': today.isoformat(), 'newest_season': SEASONS[-1], 'seasons': per}
+summary.update({'total': len(out), 'with_chinese_title': sum(1 for x in out if x['zh']), 'with_bangumi': sum(1 for x in out if x['bgm']),
+                'with_cover': sum(1 for x in out if x.get('cv'))})
 new_ids = {x['id'] for x in out}
 gone = [g for i, g in prev.items() if i not in new_ids]
 if prev:
     summary['previous_total'] = len(prev); summary['added'] = len(new_ids - set(prev))
     summary['gone'] = [f"{g.get('zh') or g.get('ja') or g.get('ro')} ({g.get('s')})" for g in gone]
 print(json.dumps(summary, ensure_ascii=False, indent=1))
-small = [s for s in SEASONS if per.get(s, 0) < (15 if s == SEASONS[-1] else 40)]
-if small or summary['with_cover'] < 0.9 * len(out) or summary['with_bangumi'] < 0.8 * len(out) or len(gone) > max(15, 0.03 * len(prev)):
+if PAST: small = [g for g in GROUPS if per.get(g, 0) < PAST_MIN(g)]
+else: small = [s for s in SEASONS if per.get(s, 0) < (15 if s == SEASONS[-1] else 40)]
+if small or summary['with_cover'] < 0.9 * len(out) or summary['with_bangumi'] < (PAST_BGM if PAST else 0.8) * len(out) or len(gone) > max(15, 0.03 * len(prev)):
     sys.exit('SANITY CHECK FAILED, nothing written: ' + json.dumps({'seasons_too_small': small, 'with_cover': summary['with_cover'], 'with_bangumi': summary['with_bangumi'], 'total': len(out), 'gone': len(gone)}))
+DD, PD = (f'{OUT}/past', f'{OUT}/past/packs') if PAST else (f'{OUT}/data', f'{OUT}/packs')
 for s, c in packs.items():
-    with open(f'{OUT}/packs/{s}.json', 'w', encoding='utf-8') as fh: json.dump({'s': s, 'c': c}, fh, separators=(',', ':'))
-with open(f'{OUT}/data/anime.json', 'w', encoding='utf-8') as fh:
+    with open(f'{PD}/{s}.json', 'w', encoding='utf-8') as fh: json.dump({'s': s, 'c': c}, fh, separators=(',', ':'))
+with open(f'{DD}/anime.json', 'w', encoding='utf-8') as fh:
     fh.write('[\n' + ',\n'.join(json.dumps(o, ensure_ascii=False, separators=(',', ':')) for o in out) + '\n]\n')
-json.dump(summary, open(f'{OUT}/data/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+json.dump(summary, open(f'{DD}/meta.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 print('OK: wrote', len(out), 'shows and', len(packs), 'cover packs to', OUT)

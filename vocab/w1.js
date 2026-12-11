@@ -41,7 +41,23 @@ W("home", [
 ["cupboard","ˈkʌbəd","n.","橱柜","The mugs are in the cupboard above the sink.","cabinet","p不发音",1],
 ["letterbox","ˈletəbɒks","n.","（门上的）投信口","The postman pushed a card through the letterbox.","mail slot","",2],
 ["meter reading","ˈmiːtə ˌriːdɪŋ","n.","（电表、燃气表）读数","Send your meter reading to the energy supplier.","","",2],
-["energy supplier","ˈenədʒi səˌplaɪə","n.","电力燃气供应商","We switched energy supplier to save money.","utility company","",2]
+["energy supplier","ˈenədʒi səˌplaɪə","n.","电力燃气供应商","We switched energy supplier to save money.","utility company","",2],
+["garden","ˈɡɑːdn","n.","（房子的）院子；花园","The flat has a small garden at the back.","yard","英式garden指房前屋后的院子，哪怕只有一片草坪",1],
+["neighbour","ˈneɪbə","n.","邻居","Our neighbours are really friendly.","neighbor","美式拼作neighbor",1],
+["loft","lɒft","n.","阁楼","We keep the suitcases up in the loft.","","",2],
+["bungalow","ˈbʌŋɡələʊ","n.","平房","My grandparents live in a bungalow by the sea.","ranch house（大致对应）","英国的bungalow指只有一层的独立房子",2],
+["detached","dɪˈtætʃt","adj.","（房子）独栋的","They bought a four-bedroom detached house.","","",2],
+["house share","ˈhaʊs ʃeə","n.","合租房","I'm looking for a room in a house share.","","",2],
+["move house","ˌmuːv ˈhaʊs","phr.","搬家","We're planning to move house next month.","","",2],
+["plumber","ˈplʌmə","n.","水管工","We need a plumber, the sink is leaking.","","b不发音",2],
+["central heating","ˌsentrəl ˈhiːtɪŋ","n.","中央供暖","Does the flat have central heating?","","",2],
+["thermostat","ˈθɜːməstæt","n.","温控器","Turn the thermostat down to 19 degrees.","","",2],
+["bedsit","ˈbedsɪt","n.","（卧室兼起居室的）单间","As a student, I rented a tiny bedsit.","studio apartment","比studio更小，厨房或卫生间往往共用",3],
+["immersion heater","ɪˈmɜːʃn ˌhiːtə","n.","（热水箱的）电热水器","Turn on the immersion heater an hour before your shower.","","老房子常见，要提前打开才有热水",3],
+["double glazing","ˌdʌbl ˈɡleɪzɪŋ","n.","双层玻璃窗","Double glazing keeps the heat in.","double-pane windows","",3],
+["fuse box","ˈfjuːz bɒks","n.","保险丝盒；电闸箱","The lights went off, so check the fuse box.","breaker box","",3],
+["condensation","ˌkɒndenˈseɪʃn","n.","（窗户上的）冷凝水","Open the window to stop condensation.","","冬天不通风容易长霉（mould）",3],
+["inventory","ˈɪnvəntri","n.","（租房的）物品清单","Check the inventory carefully when you move in.","","入住时拍照核对，退押金时有用",3]
 ]);
 W("weather", [
 ["drizzle","ˈdrɪzl","n.","毛毛雨","It's only drizzle, you don't need an umbrella.","","",2],
@@ -69,5 +85,13 @@ W("weather", [
 ["quarter to","ˌkwɔːtə ˈtuː","phr.","差一刻","The train leaves at quarter to nine.","quarter of","",1],
 ["24-hour clock","ˌtwenti fɔːr aʊə ˈklɒk","n.","24小时制","Train times are shown on the 24-hour clock.","military time","欧陆时刻表和营业时间普遍用24小时制，如18:45",2],
 ["the clocks go back","ðə ˈklɒks ɡəʊ ˈbæk","phr.","（冬令时）时钟拨回一小时","The clocks go back on the last Sunday in October.","fall back","3月最后一个周日拨快一小时：the clocks go forward",2],
-["bank holiday weekend","ˌbæŋk ˈhɒlədeɪ ˌwiːkend","n.","法定假日长周末","The trains are packed on a bank holiday weekend.","long weekend","",2]
+["bank holiday weekend","ˌbæŋk ˈhɒlədeɪ ˌwiːkend","n.","法定假日长周末","The trains are packed on a bank holiday weekend.","long weekend","",2],
+["grey","ɡreɪ","adj.","灰色的；阴沉的","It's another grey day in London.","gray","美式拼作gray",1],
+["autumn","ˈɔːtəm","n.","秋天","The leaves turn red in autumn.","fall","",1],
+["at the weekend","ət ðə ˌwiːkˈend","phr.","在周末","What are you doing at the weekend?","on the weekend","",1],
+["flood","flʌd","n./v.","洪水；淹","The road by the river often floods.","","",2],
+["the first of March","ðə ˌfɜːst əv ˈmɑːtʃ","phr.","3月1日","My birthday's on the first of March.","March first","英国日期按日/月/年写，01/03就是3月1日",2],
+["scorcher","ˈskɔːtʃə","n.","（口）大热天","Tomorrow's going to be a scorcher!","","",3],
+["amber warning","ˌæmbə ˈwɔːnɪŋ","n.","（天气）橙色预警","There's an amber warning for snow tonight.","","英国气象局的预警分黄色、橙色（amber）、红色",3],
+["black ice","ˌblæk ˈaɪs","n.","（路面）暗冰","Drive carefully, there could be black ice.","","",3]
 ]);

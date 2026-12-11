@@ -2,13 +2,24 @@
 (function(){
 "use strict";
 var DAY = 864e5;
-var SCN = [["home","租房居家"],["shop","购物超市"],["food","吃喝酒馆"],["transport","英国出行"],["euro","欧陆旅行"],["health","看病药店"],["money","银行缴费"],["admin","证件办事"],["work","工作学习"],["talk","英式口语"],["weather","天气时间"],["mine","我的生词"]];
+var SCN = [["home","租房居家"],["cook","下厨食材"],["clothes","穿衣洗衣"],["shop","购物超市"],["food","吃喝酒馆"],["transport","英国出行"],["drive","开车自驾"],["euro","欧陆旅行"],["health","看病药店"],["money","银行缴费"],["admin","证件办事"],["tech","手机网络"],["work","工作学习"],["fun","休闲娱乐"],["fest","节日习俗"],["talk","英式口语"],["weather","天气时间"],["sign","告示应急"],["mine","我的生词"]];
 var PROFILES = {
-  uk:{n:"在英国生活／留学", o:["home","shop","transport","food","talk","health","money","admin","work","weather","euro"]},
-  eu:{n:"常去欧陆旅行", o:["euro","transport","food","shop","talk","weather","health","money","home","admin","work"]},
-  both:{n:"两边都有", o:["home","euro","shop","food","transport","talk","health","money","admin","work","weather"]}
+  uk:{n:"在英国生活／留学", o:["home","shop","transport","food","talk","tech","health","money","admin","cook","sign","work","clothes","fun","weather","drive","fest","euro"]},
+  eu:{n:"常去欧陆旅行", o:["euro","transport","food","shop","talk","sign","drive","tech","weather","health","fest","fun","money","clothes","home","cook","admin","work"]},
+  both:{n:"两边都有", o:["home","euro","shop","food","transport","talk","tech","sign","health","money","cook","drive","admin","clothes","work","fun","fest","weather"]}
 };
 var DEF = {profile:"uk", level:2, daily:10, scenes:SCN.map(function(s){return s[0]}).filter(function(c){return c!=="mine"}), mode:"mix", auto:true, voice:"", rate:0.9, seen:false, t:0};
+// 第一版就有的场景。设置里没有 known 的是老用户，后来新加的场景要自动替他们勾上
+var OLD_SCN = ["home","shop","food","transport","euro","health","money","admin","work","talk","weather"];
+function fixScenes(s){
+  var all = DEF.scenes, known = Array.isArray(s.known) ? s.known : OLD_SCN;
+  var sc = (Array.isArray(s.scenes) ? s.scenes : all).filter(function(c){ return all.indexOf(c) >= 0; });
+  if (!sc.length) sc = all.slice();
+  all.forEach(function(c){ if (known.indexOf(c) < 0 && sc.indexOf(c) < 0) sc.push(c); });
+  s.scenes = sc;
+  s.known = all.slice();
+  return s;
+}
 
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function slug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"") || "x"; }
@@ -28,7 +39,7 @@ var A = window.App = {
   LEVELS:[[1,"基础"],[2,"中级"],[3,"进阶"]],
   MODES:[["mix","混合（推荐）"],["flash","卡片自评"],["choice","选择题"],["spell","拼写"],["listen","听音"]],
   DAILY:[5,10,15,20,30],
-  esc:esc, slug:slug, today:today, dkey:dkey, hash:hash, shuffle:shuffle,
+  esc:esc, slug:slug, today:today, dkey:dkey, hash:hash, shuffle:shuffle, fixScenes:fixScenes,
   words:[], byId:{}, S:{}, days:{}, mine:{}, set:Object.assign({}, DEF), sync:"local", subs:[],
   on: function(f){ this.subs.push(f); },
   emit: function(w){ this.subs.forEach(function(f){ try { f(w); } catch(e){ console.error(e); } }); }
@@ -45,7 +56,7 @@ A.buildWords = function(){
 
 A.LS = LS;
 A.S = LS.get("srs", {}); A.days = LS.get("days", {}); A.mine = LS.get("mine", {});
-A.set = Object.assign({}, DEF, LS.get("set", {}));
+A.set = fixScenes(Object.assign({}, DEF, LS.get("set", {})));
 A.buildWords();
 
 // ---------- 存储 ----------
@@ -85,7 +96,7 @@ var Cloud = A.Cloud = {
       merge(A.days, docs(snaps[1]), "days", push);
       merge(A.mine, docs(snaps[2]), "mine", push);
       var ms = docs(snaps[3]).filter(function(d){ return d.id === "settings"; })[0];
-      if (ms && (ms.t||0) > (A.set.t||0)) { A.set = Object.assign({}, DEF, ms); delete A.set.id; }
+      if (ms && (ms.t||0) > (A.set.t||0)) { A.set = fixScenes(Object.assign({}, DEF, ms)); delete A.set.id; }
       else if (A.set.t && (!ms || A.set.t > (ms.t||0))) push.push(["meta", "settings", Object.assign({}, A.set, {id:"settings"})]);
       LS.set("srs", A.S); LS.set("days", A.days); LS.set("mine", A.mine); LS.set("set", A.set);
       A.buildWords();
@@ -166,12 +177,20 @@ A.pickNew = function(n, exclude){
   A.words.forEach(function(w){ if (!A.isNew(A.S[w.id]) || ex.has(w.id)) return; (pools[w.c] = pools[w.c] || []).push(w); });
   Object.keys(pools).forEach(function(c){ pools[c].sort(function(a,b){ return Math.abs(a.lv-L) - Math.abs(b.lv-L) || a.lv - b.lv || a.o - b.o; }); });
   (pools.mine || []).forEach(function(w){ if (out.length < n) out.push(w.id); });
-  var more = true;
-  while (out.length < n && more) {
-    more = false;
-    order.forEach(function(c, ix){
-      for (var k = 0; k < (ix < 3 ? 2 : 1) && out.length < n; k++) { var w = pools[c] && pools[c].shift(); if (w) { out.push(w.id); more = true; } }
-    });
+  // 排在前三的重点场景约占六成新词；其余场景每天从不同位置开始轮流出词，所以每个场景隔几天都会轮到
+  var head = order.slice(0, 3), tail = order.slice(3), at = [0, 0];
+  var step = Math.max(1, Math.floor(n * 2 / 5)), r = tail.length ? (today() * step) % tail.length : 0;
+  tail = tail.slice(r).concat(tail.slice(0, r));
+  var from = function(list, side){
+    for (var k = 0; k < list.length; k++) {
+      var i = (at[side] + k) % list.length, w = pools[list[i]] && pools[list[i]].shift();
+      if (w) { at[side] = (i + 1) % list.length; out.push(w.id); return true; }
+    }
+    return false;
+  };
+  for (var slot = 0; out.length < n; slot++) {
+    var ok = slot % 5 % 2 === 0 ? from(head, 0) || from(tail, 1) : from(tail, 1) || from(head, 0);
+    if (!ok) break;
   }
   return out;
 };
@@ -196,9 +215,14 @@ A.norm = function(s){ return String(s).toLowerCase().replace(/[’‘]/g, "'").r
 function lev(a, b){ var d = [], i, j; for (i = 0; i <= a.length; i++) d[i] = [i]; for (j = 0; j <= b.length; j++) d[0][j] = j;
   for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
   return d[a.length][b.length]; }
+// 套不进上面规则的英美拼法差异，按整词替换
+var SPELL = {pyjamas:"pajamas", chilli:"chili", grey:"gray", tyre:"tire", tyres:"tires", cheque:"check", cheques:"checks", instalment:"installment", instalments:"installments",
+  programme:"program", programmes:"programs", storey:"story", maths:"math", aluminium:"aluminum", kerb:"curb", jewellery:"jewelry", mum:"mom", cosy:"cozy", draught:"draft", plough:"plow", sceptical:"skeptical", manoeuvre:"maneuver"};
 A.usVariants = function(w){
   var n = A.norm(w), out = new Set();
   [[/our\b/g,"or"],[/our(?=[a-z])/g,"or"],[/tre\b/g,"ter"],[/ence\b/g,"ense"],[/ll(ed|ing)\b/g,"l$1"],[/ise\b/g,"ize"],[/yse\b/g,"yze"],[/ogue\b/g,"og"],[/oul/g,"ol"]].forEach(function(r){ var v = n.replace(r[0], r[1]); if (v !== n) out.add(v); });
+  var sw = n.split(" ").map(function(x){ return SPELL[x] || x; }).join(" ");
+  if (sw !== n) out.add(sw);
   return out;
 };
 A.check = function(input, w){

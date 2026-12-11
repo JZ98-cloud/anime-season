@@ -34,7 +34,17 @@ W("transport", [
 ["give way","ˌɡɪv ˈweɪ","v.","让行","Give way to traffic from the right.","yield","英国靠左行驶，进环岛让右侧来车",2],
 ["journey","ˈdʒɜːni","n.","行程；路途","How was your journey?","trip / ride","英国人见面常这样寒暄",1],
 ["commute","kəˈmjuːt","n.","通勤","My commute takes an hour each way.","","",1],
-["season ticket","ˈsiːzn ˌtɪkɪt","n.","月票、季票、年票","A season ticket saves money if you travel every day.","commuter pass","",3]
+["season ticket","ˈsiːzn ˌtɪkɪt","n.","月票、季票、年票","A season ticket saves money if you travel every day.","commuter pass","",3],
+["fare","feə","n.","车费","How much is the fare to the city centre?","","",1],
+["change","tʃeɪndʒ","v.","换乘","Change at Reading for trains to Oxford.","transfer","英国火车广播常说Change here for...",1],
+["double-decker","ˌdʌbl ˈdekə","n.","双层巴士","Let's sit at the top of the double-decker.","","",1],
+["night bus","ˈnaɪt bʌs","n.","夜班公交","We got the night bus home after the gig.","","伦敦夜班车编号前面带N",2],
+["ticket inspector","ˈtɪkɪt ɪnˌspektə","n.","查票员","The ticket inspector asked to see my railcard.","","",2],
+["touch in","ˌtʌtʃ ˈɪn","v.","刷卡进站","Remember to touch in and out with the same card.","","也说tap in；忘了出站刷卡会按最高票价扣",2],
+["zone","zəʊn","n.","（伦敦交通）分区","My flat's in Zone 2.","","伦敦地铁按Zone 1–9计价，市中心是Zone 1",2],
+["subway","ˈsʌbweɪ","n.","地下人行通道","Use the subway to cross the main road.","","美式subway是地铁；伦敦地铁叫the Tube或the Underground",2],
+["black cab","ˌblæk ˈkæb","n.","伦敦黑色出租车","You can hail a black cab in the street.","","车顶黄灯亮着表示空车",2],
+["stopping service","ˈstɒpɪŋ ˌsɜːvɪs","n.","（火车）站站停","Don't get the stopping service, it takes ages.","local train","快车叫fast train",3]
 ]);
 W("admin", [
 ["post office","ˈpəʊst ˌɒfɪs","n.","邮局","You can send parcels abroad from the post office.","","",1],
@@ -64,5 +74,14 @@ W("admin", [
 ["proof of ID","ˌpruːf əv ˌaɪ ˈdiː","n.","身份证明","Bring your passport as proof of ID.","","",1],
 ["certified copy","ˌsɜːtɪfaɪd ˈkɒpi","n.","经认证的复印件","We need a certified copy of your degree certificate.","","",3],
 ["library card","ˈlaɪbrəri kɑːd","n.","借书证","Getting a library card is free, you just need proof of address.","","",2],
-["appointment slot","əˈpɔɪntmənt slɒt","n.","预约时段","There are no appointment slots until next month.","","",2]
+["appointment slot","əˈpɔɪntmənt slɒt","n.","预约时段","There are no appointment slots until next month.","","",2],
+["stamp","stæmp","n.","邮票","A first class stamp, please.","","",1],
+["paperwork","ˈpeɪpəwɜːk","n.","文书工作；手续","There's so much paperwork when you rent a flat.","","",2],
+["forename","ˈfɔːneɪm","n.","（表格里的）名","Write your forename and surname in block capitals.","","",2],
+["Ms","mɪz","n.","女士（不区分婚否）","Is it Mrs or Ms Wang?","","表格的title一栏常见Mr、Mrs、Miss、Ms、Mx；美式写成Ms.",2],
+["maiden name","ˈmeɪdn neɪm","n.","（女子的）婚前姓","Please give your mother's maiden name.","","常被银行用作安全问题",3],
+["next of kin","ˌnekst əv ˈkɪn","n.","直系亲属（紧急联系人）","Who should we list as your next of kin?","","",3],
+["delete as appropriate","dɪˌliːt əz əˈprəʊpriət","phr.","（表格）划掉不适用的选项","Mr / Mrs / Ms (delete as appropriate)","","英式表格常见说明",3],
+["PTO","ˌpiː tiː ˈəʊ","phr.","见背面（please turn over）","The form continues on the back. PTO.","","",3],
+["biometrics","ˌbaɪəʊˈmetrɪks","n.","生物信息（指纹和照片）","You'll need to book an appointment to give your biometrics.","","办签证时要录指纹、拍照",3]
 ]);

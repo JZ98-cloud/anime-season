@@ -7,7 +7,7 @@ const CACHE = 'uk-vocab-v1';
 const SCOPE = new URL('./', self.location).href;
 const PAGE = SCOPE + 'index.html';
 const FILES = ['index.html', 'core.js', 'study.js', 'views.js', 'w1.js', 'w2.js', 'w3.js', 'w4.js', 'w5.js', 'w6.js',
-  'manifest.webmanifest', 'icons/favicon.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png',
+  'w7.js', 'w8.js', 'w9.js', 'w10.js', 'manifest.webmanifest', 'icons/favicon.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
 

@@ -40,7 +40,21 @@ W("shop", [
 ["purse","pɜːs","n.","（女式）钱包","I left my purse at home.","wallet","美式purse是手提包（英式handbag）",2],
 ["click and collect","ˌklɪk ən kəˈlekt","n.","网购到店自提","I ordered it online for click and collect.","in-store pickup","",2],
 ["sold out","ˌsəʊld ˈaʊt","adj.","售罄的","Sorry, that size is sold out.","","",1],
-["out of stock","ˌaʊt əv ˈstɒk","phr.","缺货","Oat milk is out of stock again.","","",1]
+["out of stock","ˌaʊt əv ˈstɒk","phr.","缺货","Oat milk is out of stock again.","","",1],
+["loyalty card","ˈlɔɪəlti kɑːd","n.","会员积分卡","Have you got a loyalty card?","rewards card","超市的会员价往往要刷会员卡才有",2],
+["in the sale","ɪn ðə ˈseɪl","phr.","打折中","I got this coat in the sale.","on sale","英式on sale常常只是“在售”",2],
+["bargain","ˈbɑːɡɪn","n.","便宜货；划算","£5 for these boots? What a bargain!","","",2],
+["pricey","ˈpraɪsi","adj.","（口）贵的","That restaurant's a bit pricey.","","",2],
+["rip-off","ˈrɪp ɒf","n.","（口）宰人；太贵","£8 for a sandwich? That's a rip-off.","","",2],
+["newsagent's","ˈnjuːzeɪdʒənts","n.","报刊杂货店","I'll pick up some milk at the newsagent's.","newsstand","",2],
+["pound shop","ˈpaʊnd ʃɒp","n.","一镑店","I got these batteries from the pound shop.","dollar store","",2],
+["DIY","ˌdiː aɪ ˈwaɪ","n.","自己动手修理装修","We bought paint at the DIY shop.","home improvement","",2],
+["returns policy","rɪˈtɜːnz ˌpɒləsi","n.","退货政策","What's your returns policy?","","网购在英国一般有14天无理由退货期",2],
+["card machine","ˈkɑːd məˌʃiːn","n.","刷卡机","Sorry, the card machine isn't working.","","",2],
+["greengrocer's","ˈɡriːnɡrəʊsəz","n.","蔬果店","The greengrocer's on the corner has cheap fruit.","produce store","",3],
+["gift receipt","ˈɡɪft rɪˌsiːt","n.","（不显示价格的）礼品小票","Could I have a gift receipt, please?","","",3],
+["bagging area","ˈbæɡɪŋ ˌeəriə","n.","（自助收银的）装袋区","Unexpected item in the bagging area!","","自助收银机的经典提示：放上去的东西重量不对就会报警",3],
+["Are you being served?","ɑː juː ˌbiːɪŋ ˈsɜːvd","phr.","（店员）有人招呼您了吗？","Are you being served, sir?","Are you being helped?","",3]
 ]);
 W("money", [
 ["current account","ˈkʌrənt əˌkaʊnt","n.","活期账户","I'd like to open a current account.","checking account","",1],
@@ -72,5 +86,14 @@ W("money", [
 ["pension","ˈpenʃn","n.","养老金","My employer pays into a workplace pension.","401(k)（大致对应）","",2],
 ["mortgage","ˈmɔːɡɪdʒ","n.","房贷","They took out a 25-year mortgage.","","t不发音",2],
 ["cost of living","ˌkɒst əv ˈlɪvɪŋ","n.","生活成本","The cost of living in London is very high.","","",1],
-["cashpoint","ˈkæʃpɔɪnt","n.","（英）取款机","Is there a cashpoint nearby?","ATM","",2]
+["cashpoint","ˈkæʃpɔɪnt","n.","（英）取款机","Is there a cashpoint nearby?","ATM","",2],
+["note","nəʊt","n.","纸币","Have you got anything smaller than a £50 note?","bill","不少小店不收£50纸币",1],
+["grand","ɡrænd","n.","（口）一千镑","The car cost five grand.","","",2],
+["loose change","ˌluːs ˈtʃeɪndʒ","n.","零钱","Have you got any loose change for the parking meter?","","",2],
+["cheque","tʃek","n.","支票","Hardly anyone pays by cheque any more.","check","",2],
+["joint account","ˌdʒɔɪnt əˈkaʊnt","n.","联名账户","We opened a joint account for the bills.","","",3],
+["credit rating","ˈkredɪt ˌreɪtɪŋ","n.","信用评分","Paying bills on time helps your credit rating.","","",3],
+["tax return","ˈtæks rɪˌtɜːn","n.","报税表","I have to file my tax return by 31 January.","","只有自雇或有额外收入时才需要做（Self Assessment）",3],
+["ISA","ˈaɪsə","n.","个人免税储蓄账户","I put my savings in an ISA.","","利息和投资收益免税",3],
+["instalment","ɪnˈstɔːlmənt","n.","分期付款（的一期）","You can pay in three monthly instalments.","installment","美式拼作installment",3]
 ]);

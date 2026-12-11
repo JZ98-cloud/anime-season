@@ -224,7 +224,7 @@ function bind(){
     try { d = JSON.parse(t); } catch(e){ d = null; }
     if (!d || typeof d !== "object" || typeof d.srs !== "object") { A.toast("备份格式不对"); return; }
     var n = importData(d);
-    if (d.set && typeof d.set === "object") { var s = Object.assign({}, A.DEF); ["profile","level","daily","scenes","mode","auto","voice","rate","seen"].forEach(function(k){ if (d.set[k] != null) s[k] = d.set[k]; }); if (!Array.isArray(s.scenes) || !s.scenes.length) s.scenes = A.DEF.scenes.slice(); A.set = s; A.saveSet(); }
+    if (d.set && typeof d.set === "object") { var s = Object.assign({}, A.DEF); ["profile","level","daily","scenes","known","mode","auto","voice","rate","seen"].forEach(function(k){ if (d.set[k] != null) s[k] = d.set[k]; }); A.set = A.fixScenes(s); A.saveSet(); }
     A.Study.build(0); renderPrefs(); renderOnb(); A.emit("progress"); A.toast("已导入 " + n + " 个词的进度");
   };
   $("pReset").onclick = function(){

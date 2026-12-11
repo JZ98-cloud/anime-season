@@ -1,0 +1,22 @@
+{
+ "date": "2026-12-10",
+ "newest_season": "2027-WINTER",
+ "seasons": {
+  "2025-WINTER": 83,
+  "2025-SPRING": 98,
+  "2025-SUMMER": 100,
+  "2025-FALL": 99,
+  "2026-WINTER": 88,
+  "2026-SPRING": 90,
+  "2026-SUMMER": 98,
+  "2026-FALL": 100,
+  "2027-WINTER": 77
+ },
+ "total": 833,
+ "with_chinese_title": 727,
+ "with_bangumi": 774,
+ "with_cover": 833,
+ "previous_total": 728,
+ "added": 105,
+ "gone": []
+}

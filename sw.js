@@ -22,6 +22,8 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(SCOPE)) return;
+  // vocab/ is a separate app (英伦日常词) with its own offline cache: leave its requests alone.
+  if (/^vocab(?:[/?#]|$)/.test(req.url.slice(SCOPE.length))) return;
   const path = new URL(req.url).pathname;
   if (req.mode === 'navigate') e.respondWith(networkFirst(e, req, PAGE));
   else if (/\/data\/[^/]+\.json$/.test(path) || path.endsWith('/index.html')) e.respondWith(networkFirst(e, req, req.url.split('?')[0]));

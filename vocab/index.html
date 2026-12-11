@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>英伦日常词</title>
 <meta name="claude:search" content="A spaced-repetition vocabulary trainer for everyday British and continental European English, explained in Chinese. You review words printed on rail-ticket style cards through flashcards, multiple choice, spelling and listening drills, then browse a searchable word bank and a streak calendar. Similar to Anki or other flashcard word apps.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="英伦日常词">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
 /* VOICE everyday study tool: brisk, friendly, practical
    IDEA a printed rail ticket: every word is a ticket you punch on your way through the day
@@ -15,6 +19,11 @@
    COLOUR white ground, pillar-box red band and stubs, continental blue for Europe, peach ticket stock, signal yellow for focus
    TYPE Barlow Condensed for words and numbers, Barlow with the system's Chinese face for text
    LAYOUT laptop: red band, ticket column beside a slim rail of today's figures; phone: band, ticket, answer buttons pinned low */
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1116);--ink:light-dark(#16181d,#eceef3);--mut:light-dark(#5b6170,#a3a9b8);--line:light-dark(#e3e5ea,#2a2f3a);--soft:light-dark(#f5f6f8,#171a21);--red:light-dark(#c8102e,#ff6476);--band:light-dark(#c8102e,#7a0c1d);--blue:light-dark(#1f45a8,#93adff);--bband:light-dark(#1f45a8,#1c2f6b);--yel:#ffcc00;--stock:light-dark(#fff3ea,#1b1f28);--sline:light-dark(#efcdb8,#3a4050);--ok:light-dark(#17804a,#5fd08f);--cn:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -23,6 +32,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,var(--
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
+claude-share:not(:defined){display:none}
+.steps{margin:0;padding-left:1.3em;font-size:15px;display:grid;gap:4px}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
 .top{background:var(--band);color:#fff}
@@ -292,6 +303,14 @@ textarea.io{width:100%;min-height:110px;font:13px/1.4 ui-monospace,Menlo,Consola
         <div class="row"><span>声音</span><select id="pVoice" aria-label="声音"></select></div>
         <div class="row"><span>语速</span><input type="range" id="pRate" min="0.7" max="1.2" step="0.05" aria-label="语速"><button class="sbtn" id="pTest">试听</button></div>
         <p class="sub" id="pVoiceMsg"></p>
+      </section>
+      <section id="pInstall" hidden><h3>装到手机上</h3>
+        <ol class="steps">
+          <li>iPhone：用 Safari 打开这个网页，点分享按钮，选“添加到主屏幕”。</li>
+          <li>安卓：用 Chrome 打开，点右上角菜单，选“添加到主屏幕”或“安装应用”。</li>
+          <li>以后从主屏幕的图标打开，没有网络也能学。</li>
+        </ol>
+        <p class="sub">主屏幕图标里的记录和浏览器里的网页是分开保存的。如果已经在浏览器里学了一些，先在下面“复制进度备份”，再到图标里“导入”。</p>
       </section>
       <section><h3>数据</h3>
         <p class="sub" id="pSync"></p>

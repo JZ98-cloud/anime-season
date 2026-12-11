@@ -253,6 +253,11 @@ function boot(data){
   var H = window.claude && window.claude.hot;
   if (H && H.snapshot) H.snapshot(function(){ return {study:A.Study.snapshot()}; });
   A.Speech.init(); A.AI.init(); A.Cloud.init();
+  // 独立网页版（不在 claude.ai 里打开时）：离线缓存，并在“设置”里提示怎么装到主屏幕
+  var web = !/claude|anthropic/i.test(location.hostname) && !(window.claude && window.claude.use) && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+  var installed = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  $("pInstall").hidden = !web || installed;
+  if (web && "serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(function(){}); } catch(e){} }
 }
 var H = window.claude && window.claude.hot;
 if (H && H.ready) H.ready(boot); else boot((H && H.data) || {});

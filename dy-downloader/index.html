@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>抖音下载器</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --card: #ffffff; --text: #17191e; --muted: #667085; --line: #e3e5e8;
+    --accent: #4338ca; --accent-text: #ffffff; --accent-soft: #eef0ff;
+    --danger: #b42318; --danger-bg: #fff4f2; --radius: 14px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --card: #181b21; --text: #e8eaed; --muted: #9aa1ab; --line: #2b3038;
+      --accent: #9b97ff; --accent-text: #10121a; --accent-soft: #23243a;
+      --danger: #ffb4a8; --danger-bg: #33191a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+          "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 28px 16px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  .sub { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  textarea {
+    width: 100%; min-height: 108px; resize: vertical; display: block;
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font: inherit; font-size: 16px; background: transparent; color: inherit;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .row .grow { flex: 1 1 140px; }
+  button, .btn {
+    appearance: none; -webkit-appearance: none; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); border-radius: 10px; min-height: 44px; padding: 0 16px;
+    font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button:disabled { opacity: .6; cursor: progress; }
+  button:focus-visible, .btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #results { display: grid; gap: 14px; margin-top: 18px; }
+  .item { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .cover { width: 116px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; background: var(--line); flex: none; display: block; }
+  .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .badge { align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 10px; }
+  .title {
+    font-size: 16px; margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .author { color: var(--muted); font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+  .item.images { flex-direction: column; }
+  .item.images .head { display: flex; flex-direction: column; gap: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .thumb { margin: 0; }
+  .thumb img, .thumb .noimg { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; display: block; background: var(--line); }
+  .thumb figcaption { font-size: 12px; color: var(--muted); text-align: center; margin-top: 3px; }
+  .thumb figcaption a { color: var(--accent); }
+  .hint { font-size: 13px; color: var(--muted); margin: 0; }
+  .error { border-color: var(--danger); background: var(--danger-bg); }
+  .error strong { color: var(--danger); }
+  .error p { margin: 2px 0 0; }
+  .link { font-size: 13px; color: var(--muted); word-break: break-all; }
+  details.settings { margin-top: 22px; }
+  summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+  .state { font-weight: 400; color: var(--muted); }
+  .settings ol { padding-left: 1.3em; margin: 10px 0; color: var(--muted); font-size: 14px; }
+  .settings p { font-size: 14px; color: var(--muted); margin: 8px 0; }
+  #cookie { min-height: 80px; font-size: 14px; }
+  #toast { min-height: 1.5em; font-size: 14px; color: var(--accent); margin: 8px 0 0; }
+  footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 13px; }
+  @media (max-width: 480px) {
+    h1 { font-size: 23px; }
+    .cover { width: 96px; }
+    .actions .btn { flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>抖音下载器</h1>
+    <p class="sub">在抖音里点「分享 → 复制链接」，粘贴到下面，就能下载无水印的视频和图文。</p>
+  </header>
+
+  <section class="card" aria-label="粘贴链接">
+    <label for="text" class="hint">分享内容或链接（一次可以贴多条）</label>
+    <textarea id="text" placeholder="比如：7.94 复制打开抖音，看看【某某的作品】… https://v.douyin.com/xxxxxx/" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="paste" type="button" hidden>从剪贴板粘贴</button>
+      <button id="clear" type="button">清空</button>
+      <button id="go" type="button" class="primary grow">解析</button>
+    </div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+
+  <details class="card settings" id="settings">
+    <summary>设置：抖音 Cookie <span class="state" id="cookie-state"></span></summary>
+    <p>抖音现在不让程序匿名拿作品数据，需要借用一下你浏览器里的抖音 Cookie。只要填一次，会保存在运行这个程序的电脑上。</p>
+    <ol>
+      <li>用电脑上的 Chrome 或 Edge 打开 www.douyin.com，随便点开一个视频（登录不登录都可以先试试）。</li>
+      <li>按 F12 打开「开发者工具」，点上面的「网络 / Network」，再按 F5 刷新页面。</li>
+      <li>在列表里点最上面那一行（名字通常是 www.douyin.com 或者一串数字），右边找到「请求标头 / Request Headers」里的 <b>cookie</b>，把它后面那一长串全部复制下来。</li>
+      <li>粘贴到下面，点「保存」，再回到上面重新点「解析」。</li>
+    </ol>
+    <p>Cookie 相当于你的登录凭证：这个程序只会把它发给抖音，不要把它发给别人。如果过一段时间又解析失败了，重新复制一份就行。</p>
+    <textarea id="cookie" placeholder="把复制的 cookie 粘贴到这里" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="clear-cookie" type="button" hidden>删除已保存的</button>
+      <button id="save-cookie" type="button" class="primary grow">保存</button>
+    </div>
+    <p id="toast" role="status"></p>
+  </details>
+
+  <footer>只用来保存自己喜欢的作品。请尊重作者的版权，不要搬运或商用。</footer>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (sel) => document.querySelector(sel);
+  const textEl = $('#text'), goBtn = $('#go'), pasteBtn = $('#paste'), clearBtn = $('#clear');
+  const results = $('#results'), settings = $('#settings'), cookieEl = $('#cookie');
+  const cookieState = $('#cookie-state'), saveCookieBtn = $('#save-cookie'), clearCookieBtn = $('#clear-cookie');
+  const toast = $('#toast');
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fileUrl = (id, kind, extra) => '/api/file?' + new URLSearchParams(Object.assign({ id, kind }, extra || {}));
+  const dlUrl = (id, kind, extra) => fileUrl(id, kind, Object.assign({ dl: '1' }, extra || {}));
+  const duration = (sec) => sec ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : '';
+
+  async function api(path, body) {
+    const opt = body === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    };
+    const r = await fetch(path, opt);
+    if (!r.ok) throw new Error((await r.text()) || ('HTTP ' + r.status));
+    return r.json();
+  }
+
+  function videoCard(it) {
+    const badge = ['视频', duration(it.duration)].filter(Boolean).join(' · ');
+    return `<article class="item">
+      ${it.has_cover ? `<img class="cover" src="${esc(fileUrl(it.id, 'cover'))}" alt="封面">` : '<div class="cover"></div>'}
+      <div class="body">
+        <span class="badge">${esc(badge)}</span>
+        <h2 class="title">${esc(it.desc || '（没有标题）')}</h2>
+        ${it.author ? `<div class="author">@${esc(it.author)}</div>` : ''}
+        <div class="actions">
+          <a class="btn primary" href="${esc(dlUrl(it.id, 'video'))}" download>下载视频</a>
+          ${it.has_music ? `<a class="btn" href="${esc(dlUrl(it.id, 'music'))}" download>下载音乐</a>` : ''}
+          ${it.has_cover ? `<a class="btn" href="${esc(dlUrl(it.id, 'cover'))}" download>下载封面</a>` : ''}
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function imagesCard(it) {
+    const lives = it.images.filter((img) => img.live).length;
+    const badge = ['图文', it.images.length + ' 张', lives ? lives + ' 个实况' : ''].filter(Boolean).join(' · ');
+    const thumbs = it.images.map((img, i) => `
+      <figure class="thumb">
+        ${img.has_image
+          ? `<a href="${esc(dlUrl(it.id, 'image', { i }))}" download aria-label="下载第 ${i + 1} 张"><img loading="lazy" src="${esc(fileUrl(it.id, 'image', { i }))}" alt="第 ${i + 1} 张"></a>`
+          : '<div class="noimg"></div>'}
+        <figcaption>${i + 1}${img.live ? ` · <a href="${esc(dlUrl(it.id, 'live', { i }))}" download>实况视频</a>` : ''}</figcaption>
+      </figure>`).join('');
+    return `<article class="item images">
+      <div class="head">
+        <span class="badge">${esc(badge)}</span>
+        <h2 class="title">${esc(it.desc || '（没有标题）')}</h2>
+        ${it.author ? `<div class="author">@${esc(it.author)}</div>` : ''}
+        <div class="actions">
+          <a class="btn primary" href="${esc('/api/zip?id=' + encodeURIComponent(it.id))}" download>全部打包下载（zip）</a>
+          ${it.has_music ? `<a class="btn" href="${esc(dlUrl(it.id, 'music'))}" download>下载音乐</a>` : ''}
+        </div>
+      </div>
+      <div class="grid">${thumbs}</div>
+      <p class="hint">点图片可以单张下载。</p>
+    </article>`;
+  }
+
+  function errorCard(link, message) {
+    return `<div class="item error"><div class="body">
+      <strong>没能解析</strong>
+      ${link ? `<div class="link">${esc(link)}</div>` : ''}
+      <p>${esc(message)}</p>
+    </div></div>`;
+  }
+
+  function render(data) {
+    if (!data.found) {
+      results.insertAdjacentHTML('afterbegin', errorCard('',
+        '没有找到抖音链接。在抖音里点「分享 → 复制链接」，再把复制到的整段内容粘贴进来。'));
+      return;
+    }
+    const html = data.items.map((it) => it.type === 'images' ? imagesCard(it) : videoCard(it)).join('')
+      + data.errors.map((e) => errorCard(e.link, e.message)).join('');
+    results.insertAdjacentHTML('afterbegin', html);
+    if (data.need_cookie) {
+      settings.open = true;
+      settings.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (data.items.length && !data.errors.length) {
+      textEl.value = '';
+    }
+  }
+
+  let busy = false;
+  async function parse() {
+    const text = textEl.value.trim();
+    if (!text) { textEl.focus(); return; }
+    if (busy) return;
+    busy = true;
+    goBtn.disabled = true;
+    goBtn.textContent = '解析中…';
+    try {
+      render(await api('/api/parse', { text }));
+    } catch (e) {
+      results.insertAdjacentHTML('afterbegin', errorCard('', '连不上下载器。请确认运行它的那个窗口还开着，然后刷新这个页面。'));
+    } finally {
+      busy = false;
+      goBtn.disabled = false;
+      goBtn.textContent = '解析';
+    }
+  }
+
+  goBtn.addEventListener('click', parse);
+  textEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) parse();
+  });
+  // 粘贴了抖音链接就直接开始解析，省一步
+  textEl.addEventListener('paste', () => setTimeout(() => {
+    if (/douyin\.com/i.test(textEl.value)) parse();
+  }, 0));
+  clearBtn.addEventListener('click', () => { textEl.value = ''; results.innerHTML = ''; textEl.focus(); });
+
+  // 读剪贴板只在 https 或本机地址下可用；手机通过局域网 IP 打开时就隐藏这个按钮
+  if (window.isSecureContext && navigator.clipboard && navigator.clipboard.readText) {
+    pasteBtn.hidden = false;
+    pasteBtn.addEventListener('click', async () => {
+      try {
+        const t = await navigator.clipboard.readText();
+        if (t) { textEl.value = t; parse(); }
+      } catch (e) { textEl.focus(); }
+    });
+  }
+
+  function showCookieState(s) {
+    cookieState.textContent = s.cookie_set ? '（已填写）' : '（未填写）';
+    clearCookieBtn.hidden = !s.cookie_set;
+  }
+  saveCookieBtn.addEventListener('click', async () => {
+    const value = cookieEl.value.trim();
+    if (!value) { cookieEl.focus(); return; }
+    try {
+      showCookieState(await api('/api/settings', { cookie: value }));
+      cookieEl.value = '';
+      toast.textContent = '已保存。现在可以回到上面重新点「解析」了。';
+    } catch (e) { toast.textContent = '保存失败：' + e.message; }
+  });
+  clearCookieBtn.addEventListener('click', async () => {
+    try {
+      showCookieState(await api('/api/settings', { cookie: '' }));
+      toast.textContent = '已删除。';
+    } catch (e) { toast.textContent = '删除失败：' + e.message; }
+  });
+  api('/api/settings').then(showCookieState).catch(() => {});
+})();
+</script>
+</body>
+</html>

@@ -91,6 +91,19 @@ class ServerTest(unittest.TestCase):
         status, settings = self.post_json("/api/settings", {"cookie": ""})
         self.assertEqual(settings, {"cookie_set": False, "cookie_items": 0, "warning": None})
 
+    def test_settings_from_curl_and_wrong_paste(self):
+        from test_douyin import COOKIE, UA, chrome_curl
+        status, headers, body = self.request("POST", "/api/settings", json.dumps({"cookie": VIDEO_ID}).encode(),
+                                             {"Content-Type": "application/json"})
+        self.assertEqual(status, 400)
+        self.assertIn("一串数字", body.decode("utf-8"))
+        status, settings = self.post_json("/api/settings", {"cookie": chrome_curl("cmd")})
+        self.assertEqual(settings, {"cookie_set": True, "cookie_items": 3, "warning": None})
+        status, data = self.post_json("/api/parse", {"text": SHORT_VIDEO})
+        self.assertEqual(data["items"][0]["id"], VIDEO_ID)
+        api_headers = [c for c in self.fake.calls if c[1].startswith(douyin.DETAIL_API)][-1][2]
+        self.assertEqual((api_headers["Cookie"], api_headers["User-Agent"]), (COOKIE, UA))
+
     def test_parse_images_and_errors_together(self):
         status, data = self.post_json("/api/parse", {
             "text": f"{SHORT_NOTE} 还有 https://www.douyin.com/user/MS4wLjABAAAA 和 https://example.com/x"})

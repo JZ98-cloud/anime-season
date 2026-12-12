@@ -51,8 +51,10 @@ class Backend:
         self._lock = threading.Lock()
 
     @staticmethod
-    def cookie() -> str:
-        return douyin.load_config().get("cookie") or ""
+    def auth() -> Tuple[str, Optional[str]]:
+        """用户保存的 Cookie，以及复制它的那个浏览器的 User-Agent（可能没有）。"""
+        config = douyin.load_config()
+        return config.get("cookie") or "", config.get("user_agent")
 
     def _remember(self, info: Dict[str, Any]) -> None:
         with self._lock:
@@ -66,7 +68,7 @@ class Backend:
             hit = self._cache.get(aweme_id)
         if hit and time.time() - hit[0] < CACHE_SECONDS:
             return hit[1]
-        info = douyin.parse_id(aweme_id, self.http, self.cookie())
+        info = douyin.parse_id(aweme_id, self.http, *self.auth())
         self._remember(info)
         return info
 
@@ -75,9 +77,10 @@ class Backend:
         items: List[Dict[str, Any]] = []
         errors: List[Dict[str, str]] = []
         need_cookie = False
+        auth = self.auth()
         for link in links[:MAX_LINKS]:
             try:
-                info = douyin.parse_link(link, self.http, self.cookie())
+                info = douyin.parse_link(link, self.http, *auth)
             except douyin.NeedCookie as e:
                 need_cookie = True
                 errors.append({"link": link, "message": str(e)})
@@ -204,7 +207,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/parse":
             self._send_json(self.backend.parse_text(str(body.get("text") or "")[:20000]))
         else:
-            douyin.set_cookie(str(body.get("cookie") or ""))
+            try:
+                douyin.set_cookie(str(body.get("cookie") or ""))
+            except douyin.DouyinError as e:  # 贴的不是 Cookie：告诉用户贴错了什么
+                self._send_text(400, str(e))
+                return
             self._send_json(settings_view())
 
     # ---------- 工具

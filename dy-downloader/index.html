@@ -20,6 +20,7 @@
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }  /* 按钮的 display 会盖过 hidden，这里压回来 */
   body {
     margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
@@ -109,13 +110,14 @@
     <summary>设置：抖音 Cookie <span class="state" id="cookie-state"></span></summary>
     <p>抖音现在不让程序匿名拿作品数据，需要借用一下你浏览器里的抖音 Cookie。只要填一次，会保存在运行这个程序的电脑上。</p>
     <ol>
-      <li>用电脑上的 Chrome 或 Edge 打开 www.douyin.com，随便点开一个视频。可以先不登录试试；如果保存后提示缺少 UIFID，就登录后再复制一次。</li>
-      <li>按 F12 打开「开发者工具」，点上面的「网络 / Network」，再按 F5 刷新页面。</li>
-      <li>在列表里点最上面那一行（名字通常是 www.douyin.com 或者一串数字），右边找到「请求标头 / Request Headers」里的 <b>cookie</b>，把它后面那一长串全部复制下来。</li>
-      <li>粘贴到下面，点「保存」，再回到上面重新点「解析」。</li>
+      <li>用电脑上的 Chrome 或 Edge 打开 www.douyin.com，随便点开一个视频。可以先不登录试试；如果保存后提示缺少 UIFID，就登录后再来一遍。</li>
+      <li>按 F12（Mac 上按 Option+Command+I）打开「开发者工具」，点上方的「网络」（英文是 Network），再按 F5 刷新页面。</li>
+      <li>「网络」下面会出现一个列表。最上面那一行的名字一般是一串数字，那是视频的编号，<b>不是 Cookie</b>。在这一行上<b>点右键</b>，选「复制」→「以 cURL 格式复制」。Edge 里叫「复制为 cURL」；有 cmd 和 bash 两个的话，选哪个都行。</li>
+      <li>把复制到的内容<b>整段</b>粘贴到下面的框里，点「保存」，再回到上面重新点「解析」。不用自己挑出 Cookie，下载器会自己找。</li>
     </ol>
+    <p>菜单里找不到「以 cURL 格式复制」的话：用左键点一下那一行，右边会出现「标头」，往下翻到「请求标头」，找到 <b>cookie</b> 那一项，在它后面那一长串上点右键，选「复制值」，再粘贴到下面。</p>
     <p>Cookie 相当于你的登录凭证：这个程序只会把它发给抖音，不要把它发给别人。如果过一段时间又解析失败了，重新复制一份就行。</p>
-    <textarea id="cookie" placeholder="把复制的 cookie 粘贴到这里" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <textarea id="cookie" placeholder="把复制到的内容整段粘贴到这里（cURL 格式，或者 cookie 后面那一长串都可以）" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <div class="row">
       <button id="clear-cookie" type="button" hidden>删除已保存的</button>
       <button id="save-cookie" type="button" class="primary grow">保存</button>
@@ -269,7 +271,7 @@
       const s = showCookieState(await api('/api/settings', { cookie: value }));
       cookieEl.value = '';
       toast.textContent = s.warning ? '已保存。不过' + s.warning : '已保存。现在可以回到上面重新点「解析」了。';
-    } catch (e) { toast.textContent = '保存失败：' + e.message; }
+    } catch (e) { toast.textContent = '没有保存：' + e.message; }
   });
   clearCookieBtn.addEventListener('click', async () => {
     try {

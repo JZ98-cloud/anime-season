@@ -302,19 +302,24 @@ def _from_share_page(aweme_id: str, http: Http) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _from_web_api(aweme_id: str, http: Http, cookie: str) -> Dict[str, Any]:
+def _from_web_api(aweme_id: str, http: Http, cookie: str, user_agent: Optional[str] = None) -> Dict[str, Any]:
     query = urllib.parse.urlencode({
         "aweme_id": aweme_id,
         "device_platform": "webapp",
         "aid": "6383",
         "channel": "channel_pc_web",
     })
-    r = http.get(f"{DETAIL_API}?{query}", {
-        "User-Agent": DESKTOP_UA,
+    headers = {
+        "User-Agent": user_agent or DESKTOP_UA,  # 尽量用复制 Cookie 的那个浏览器自己的 User-Agent
         "Referer": f"https://www.douyin.com/video/{aweme_id}",
         "Accept": "application/json, text/plain, */*",
         "Cookie": cookie,
-    })
+    }
+    uifid = _cookie_value(cookie, "UIFID")
+    if uifid:
+        # 抖音的报错是「Uifid Not Found」，不确定它查的是 Cookie 还是请求头，所以两处都带上
+        headers["uifid"] = uifid
+    r = http.get(f"{DETAIL_API}?{query}", headers)
     body = r.text.strip()
     if r.status in (401, 403) or not body.startswith("{"):
         # 实测：Cookie 里没有 UIFID 时，抖音回 403「Blocked by ArgusSecurityPlugin Uifid Not Found」
@@ -337,7 +342,8 @@ def _from_web_api(aweme_id: str, http: Http, cookie: str) -> Dict[str, Any]:
                       "可能作品不存在。")
 
 
-def fetch_item(aweme_id: str, http: Http, cookie: Optional[str] = None) -> Dict[str, Any]:
+def fetch_item(aweme_id: str, http: Http, cookie: Optional[str] = None,
+               user_agent: Optional[str] = None) -> Dict[str, Any]:
     """拿到作品的原始数据（抖音自己的 JSON 格式）。"""
     item = _from_share_page(aweme_id, http)
     if item is not None:
@@ -346,7 +352,7 @@ def fetch_item(aweme_id: str, http: Http, cookie: Optional[str] = None) -> Dict[
     if not cookie:
         raise NeedCookie("抖音现在不让匿名直接拿作品数据了。请在「设置」里填一次你自己的抖音 Cookie，"
                          "然后重新解析（只需要填一次）。")
-    return _from_web_api(aweme_id, http, cookie)
+    return _from_web_api(aweme_id, http, cookie, user_agent)
 
 
 # ---------------------------------------------------------------- 整理成好用的格式
@@ -449,17 +455,19 @@ def normalize(item: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def parse_id(aweme_id: str, http: Http, cookie: Optional[str] = None) -> Dict[str, Any]:
-    info = normalize(fetch_item(aweme_id, http, cookie))
+def parse_id(aweme_id: str, http: Http, cookie: Optional[str] = None,
+             user_agent: Optional[str] = None) -> Dict[str, Any]:
+    info = normalize(fetch_item(aweme_id, http, cookie, user_agent))
     info["id"] = info["id"] or aweme_id
     if info["type"] == "video" and not info["videos"]:
         raise DouyinError("找到了这个作品，但里面没有可以下载的视频地址。")
     return info
 
 
-def parse_link(link: str, http: Http, cookie: Optional[str] = None) -> Dict[str, Any]:
+def parse_link(link: str, http: Http, cookie: Optional[str] = None,
+               user_agent: Optional[str] = None) -> Dict[str, Any]:
     """分享链接 → 整理好的作品信息。"""
-    return parse_id(resolve_aweme_id(link, http), http, cookie)
+    return parse_id(resolve_aweme_id(link, http), http, cookie, user_agent)
 
 
 # ---------------------------------------------------------------- 文件名和下载
@@ -592,36 +600,114 @@ def download_info(info: Dict[str, Any], out_dir: str, http: Http, music: bool = 
 
 # ---------------------------------------------------------------- Cookie 和设置
 
-def clean_cookie(cookie: Optional[str]) -> str:
-    """整理用户粘贴的 Cookie。支持三种格式：
-    浏览器里直接复制的「a=1; b=2」、Cookie 插件导出的 JSON 数组、cookies.txt。"""
-    text = (cookie or "").strip()
+_COOKIE_NAME = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
+_PS_COOKIE = re.compile(r'System\.Net\.Cookie\(\s*"((?:[^"`]|`.)*)"\s*,\s*"((?:[^"`]|`.)*)"')
+_PS_AGENT = re.compile(r'\.UserAgent\s*=\s*"((?:[^"`]|`.)*)"')
+_CURL_ARG = re.compile(r"""(?:^|\s)(-b|--cookie|-H|--header|-A|--user-agent)\s+"""
+                       r"""(?:(\$?)'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")""")
+
+
+def _header_value(text: str, name: str) -> Optional[str]:
+    """在一段请求标头里找某一项。认得「名字: 值」，也认得开发者工具里名字和值分成两行的样子，
+    还有 Node.js fetch 里的 "名字": "值"。"""
+    n = re.escape(name)
+    m = (re.search(rf'"{n}"\s*:\s*"((?:[^"\\]|\\.)*)"', text, re.I)
+         or re.search(rf"^[ \t]*{n}[ \t]*:[ \t]*(\S.*)$", text, re.I | re.M)
+         or re.search(rf"^[ \t]*{n}[ \t]*:?[ \t]*\r?\n[ \t]*(\S.*)$", text, re.I | re.M))
+    return m.group(1).replace('\\"', '"').strip() if m else None
+
+
+def _from_curl(text: str) -> Tuple[Optional[str], Optional[str]]:
+    """开发者工具「以 cURL 格式复制」的内容 → (Cookie, User-Agent)。bash 和 Windows cmd 两种写法都认。"""
+    if '^"' in text:  # cmd 写法：特殊字符前面加 ^，行尾的 ^ 是续行；去掉 ^ 后就和双引号写法一样了
+        text = re.sub(r"\^\r?\n", " ", text)
+        text = re.sub(r"\^(.)", r"\1", text, flags=re.S)
+    text = re.sub(r"\\\r?\n", " ", text)  # bash 写法的续行
+    cookie = agent = None
+    for m in _CURL_ARG.finditer(text):
+        flag, dollar, single, double = m.groups()
+        if double is not None:
+            value = re.sub(r"\\(.)", r"\1", double)
+        else:
+            value = re.sub(r"\\(.)", r"\1", single) if dollar else single
+        if flag in ("-b", "--cookie"):
+            cookie = value
+        elif flag in ("-A", "--user-agent"):
+            agent = value
+        else:
+            name, _, rest = value.partition(":")
+            if name.strip().lower() == "cookie":
+                cookie = rest.strip()
+            elif name.strip().lower() == "user-agent":
+                agent = rest.strip()
+    return cookie, agent
+
+
+def _latin1(text: str) -> str:
+    # HTTP 头只能放 latin-1 字符；Cookie 和 User-Agent 本来也都是英文
+    return " ".join(text.split()).encode("latin-1", "ignore").decode("latin-1")
+
+
+def read_cookie_input(raw: Optional[str]) -> Tuple[str, Optional[str]]:
+    """把用户粘贴的内容整理成 (Cookie, 浏览器的 User-Agent)。认得这些格式：
+    直接复制的 Cookie 值、一整段请求标头、开发者工具里「以 cURL 格式复制」（bash 或 cmd）、
+    「以 PowerShell 格式复制」、「以 Node.js fetch 格式复制」、Cookie 插件导出的 JSON、cookies.txt。"""
+    text = (raw or "").strip()
     if not text:
-        return ""
+        return "", None
+    cookie: Optional[str] = None
+    agent: Optional[str] = None
     pairs: List[str] = []
     if text.startswith("["):
         try:
             for c in json.loads(text):
                 if isinstance(c, dict) and c.get("name"):
                     pairs.append(f"{c['name']}={c.get('value', '')}")
-        except ValueError:
+        except (ValueError, TypeError):
             pass
+    elif "System.Net.Cookie(" in text:
+        def unescape(value: str) -> str:
+            return re.sub(r"`(.)", r"\1", value)
+        pairs = [f"{unescape(n)}={unescape(v)}" for n, v in _PS_COOKIE.findall(text)]
+        m = _PS_AGENT.search(text)
+        agent = unescape(m.group(1)) if m else None
     elif "\t" in text:
         for line in text.splitlines():
             fields = line.split("\t")
             if len(fields) >= 7 and not line.startswith("#"):
                 pairs.append(f"{fields[5]}={fields[6].strip()}")
     if pairs:
-        text = "; ".join(pairs)
-    elif text.lower().startswith("cookie:"):
-        text = text[len("cookie:"):]
-    text = " ".join(text.split())
-    # HTTP 头只能放 latin-1 字符，Cookie 本来也都是英文
-    return text.encode("latin-1", "ignore").decode("latin-1").strip(" ;")
+        cookie = "; ".join(pairs)
+    elif re.match(r"curl(?:\.exe)?\s", text, re.I):
+        cookie, agent = _from_curl(text)
+    else:
+        cookie = _header_value(text, "cookie")
+        agent = _header_value(text, "user-agent")
+        if cookie is None and "\n" not in text and not re.match(r"(?:await\s+)?fetch\(", text):
+            cookie = text  # 一行字、又没写「cookie:」：当成直接复制的 Cookie 值
+    return _latin1(cookie or "").strip(" ;"), (_latin1(agent) or None) if agent else None
+
+
+def clean_cookie(cookie: Optional[str]) -> str:
+    """只要整理后的 Cookie 部分。"""
+    return read_cookie_input(cookie)[0]
 
 
 def cookie_names(cookie: Optional[str]) -> List[str]:
-    return [part.split("=", 1)[0].strip() for part in (cookie or "").split(";") if "=" in part]
+    names = []
+    for part in (cookie or "").split(";"):
+        name, sep, _ = part.partition("=")
+        if sep and _COOKIE_NAME.fullmatch(name.strip()):
+            names.append(name.strip())
+    return names
+
+
+def _cookie_value(cookie: str, name: str) -> Optional[str]:
+    for part in cookie.split(";"):
+        key, sep, value = part.partition("=")
+        if sep and key.strip() == name:
+            return value.strip()
+    return None
 
 
 def cookie_problem(cookie: Optional[str]) -> Optional[str]:
@@ -630,6 +716,22 @@ def cookie_problem(cookie: Optional[str]) -> Optional[str]:
         return ("这份 Cookie 里没有 UIFID 这一项，抖音很可能会拒绝。"
                 "如果解析时提示缺少 UIFID，请登录抖音网页版后重新复制一次。")
     return None
+
+
+_HOW_TO_COPY = ("请在开发者工具「网络」列表最上面那一行上点右键，选「复制」→「以 cURL 格式复制」，"
+                "再把复制到的内容整段粘贴过来。")
+
+
+def not_a_cookie_message(raw: Optional[str]) -> str:
+    """用户粘贴的东西不像 Cookie 时，告诉他贴错了什么。"""
+    text = (raw or "").strip()
+    if re.fullmatch(r"\d{6,}", text):
+        return "你粘贴的是一串数字，那是这一行的名字（也就是视频编号），不是 Cookie。" + _HOW_TO_COPY
+    if re.match(r"(?:await\s+)?fetch\(", text):
+        return "「以 fetch 格式复制」的内容里不带 Cookie。请改选「以 cURL 格式复制」，再把复制到的内容整段粘贴过来。"
+    if re.match(r"https?://\S+$", text, re.I):
+        return "你粘贴的是网址，不是 Cookie。" + _HOW_TO_COPY
+    return "这看起来不是 Cookie（Cookie 是一长串「名字=值」，比如 ttwid=…; UIFID=…）。" + _HOW_TO_COPY
 
 
 def load_config() -> Dict[str, Any]:
@@ -652,16 +754,25 @@ def save_config(data: Dict[str, Any]) -> None:
     os.replace(tmp, CONFIG_PATH)
 
 
-def set_cookie(cookie: Optional[str]) -> str:
-    """保存 Cookie（传空就是删除），返回整理后的值。"""
+def set_cookie(raw: Optional[str]) -> str:
+    """保存用户粘贴的 Cookie（传空就是删除），返回整理后的 Cookie。看不出是 Cookie 时抛 DouyinError。
+    如果粘贴的内容里有浏览器的 User-Agent（比如 cURL 格式），也一起记下，请求时和 Cookie 配套使用。"""
     data = load_config()
-    value = clean_cookie(cookie)
-    if value:
-        data["cookie"] = value
-    else:
+    if not (raw or "").strip():
         data.pop("cookie", None)
+        data.pop("user_agent", None)
+        save_config(data)
+        return ""
+    cookie, agent = read_cookie_input(raw)
+    if not cookie_names(cookie):
+        raise DouyinError(not_a_cookie_message(raw))
+    data["cookie"] = cookie
+    if agent:
+        data["user_agent"] = agent
+    else:
+        data.pop("user_agent", None)
     save_config(data)
-    return value
+    return cookie
 
 
 # ---------------------------------------------------------------- 命令行
@@ -685,11 +796,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("text", nargs="*", help="从抖音复制的分享内容或链接，可以一次给多个；不填就等你粘贴")
     parser.add_argument("-o", "--out", default="downloads", help="保存到哪个文件夹（默认 downloads）")
     parser.add_argument("--music", action="store_true", help="顺便下载背景音乐")
-    parser.add_argument("--cookie", help="你自己的抖音 Cookie。会保存下来，以后不用再填")
+    parser.add_argument("--cookie", help="你自己的抖音 Cookie（也可以是「以 cURL 格式复制」的整段内容）。会保存下来，以后不用再填")
     args = parser.parse_args(argv)
 
     if args.cookie is not None:
-        saved = set_cookie(args.cookie)
+        try:
+            saved = set_cookie(args.cookie)
+        except DouyinError as e:
+            print(f"Cookie 没有保存：{e}")
+            return 1
         print("Cookie 已保存。" if saved else "Cookie 已删除。")
         if cookie_problem(saved):
             print("注意：" + cookie_problem(saved))
@@ -705,12 +820,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     http = Http()
-    cookie = load_config().get("cookie")
+    config = load_config()
+    cookie, user_agent = config.get("cookie"), config.get("user_agent")
     failed = 0
     for link in links:
         print(f"\n解析：{link}")
         try:
-            info = parse_link(link, http, cookie)
+            info = parse_link(link, http, cookie, user_agent)
             kind = "视频" if info["type"] == "video" else f"图文（{len(info['images'])} 张）"
             print(f"  {kind}：{info['desc'] or '（没有标题）'}  @{info['author'] or '未知作者'}")
             for path in download_info(info, args.out, http, music=args.music, progress=_print_progress):

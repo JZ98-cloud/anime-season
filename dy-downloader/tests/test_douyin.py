@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import stat
 import tempfile
 import unittest
@@ -361,6 +362,102 @@ class CliTest(unittest.TestCase):
         code, out, _ = self.run_cli(FakeHttp(), "没有链接的文字")
         self.assertEqual(code, 1)
         self.assertIn("没有找到抖音链接", out)
+
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36")
+COOKIE = "ttwid=1%7Cabc%7C123; UIFID=a1b2c3; odin_tt=xyz"
+PAGE_URL = f"https://www.douyin.com/video/{VIDEO_ID}"
+
+
+def _posix(text):
+    # Chrome 开发者工具 bash 写法的转义（escapeStringPosix）
+    if re.search(r"[\x00-\x1f\x7f-\x9f!]|'", text):
+        return "$'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    return "'" + text + "'"
+
+
+def _win(text):
+    # Chrome 开发者工具 cmd 写法的转义（escapeStringWin）
+    text = text.replace("\\", "\\\\").replace('"', '\\"')
+    text = re.sub(r"[^a-zA-Z0-9\s_\-:=+~'/.,?;()*`&]", lambda m: "^" + m.group(0), text)
+    text = re.sub(r"%(?=[a-zA-Z0-9_])", "%^", text)
+    return '^"' + text + '^"'
+
+
+def chrome_curl(platform, cookie_as_header=False):
+    """照着 Chrome「以 cURL 格式复制」的样子造一段。"""
+    esc = _win if platform == "cmd" else _posix
+    parts = [esc(PAGE_URL),
+             "-H " + esc("accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"),
+             "-H " + esc('sec-ch-ua: "Chromium";v="141", "Google Chrome";v="141"'),
+             ("-H " + esc("cookie: " + COOKIE)) if cookie_as_header else ("-b " + esc(COOKIE)),
+             "-H " + esc("user-agent: " + UA)]
+    return "curl " + (" ^\n  " if platform == "cmd" else " \\\n  ").join(parts)
+
+
+class CookieInputTest(unittest.TestCase):
+    def check(self, raw, cookie=COOKIE, agent=UA):
+        self.assertEqual(douyin.read_cookie_input(raw), (cookie, agent))
+
+    def test_curl_bash(self):
+        self.check(chrome_curl("bash"))
+        self.check(chrome_curl("bash", cookie_as_header=True))
+
+    def test_curl_cmd(self):
+        self.assertIn("^%^7C", chrome_curl("cmd"))  # 确认样例和 Chrome 一样做了转义
+        self.check(chrome_curl("cmd"))
+        self.check(chrome_curl("cmd").replace("\n", "\r\n"))  # Windows 剪贴板是 CRLF
+        self.check(chrome_curl("cmd", cookie_as_header=True))
+
+    def test_powershell(self):
+        raw = (
+            "$session = New-Object Microsoft.PowerShell.Commands.WebRequestSession\n"
+            f'$session.UserAgent = "{UA}"\n'
+            '$session.Cookies.Add((New-Object System.Net.Cookie("ttwid", "1%7Cabc%7C123", "/", ".douyin.com")))\n'
+            '$session.Cookies.Add((New-Object System.Net.Cookie("UIFID", "a1b2c3", "/", ".douyin.com")))\n'
+            '$session.Cookies.Add((New-Object System.Net.Cookie("odin_tt", "xyz", "/", ".douyin.com")))\n'
+            f'Invoke-WebRequest -UseBasicParsing -Uri "{PAGE_URL}" `\n-WebSession $session'
+        )
+        self.check(raw)
+
+    def test_header_block(self):
+        self.check(f"GET /video/{VIDEO_ID} HTTP/1.1\nHost: www.douyin.com\nCookie: {COOKIE}\nUser-Agent: {UA}\n")
+        # 开发者工具表格里名字和值分两行
+        self.check(f":authority\nwww.douyin.com\ncookie\n{COOKIE}\nuser-agent\n{UA}")
+
+    def test_node_fetch(self):
+        raw = (f'fetch("{PAGE_URL}", {{\n  "headers": {{\n    "accept": "text/html;q=0.9",\n'
+               f'    "cookie": "{COOKIE}",\n    "user-agent": "{UA}"\n  }},\n  "method": "GET"\n}});')
+        self.check(raw)
+
+    def test_plain_value(self):
+        self.check(COOKIE, agent=None)
+        self.check("cookie: " + COOKIE, agent=None)
+
+    def test_wrong_pastes(self):
+        browser_fetch = (f'fetch("{PAGE_URL}?modal_id=1", {{\n  "headers": {{\n'
+                         '    "accept": "text/html,application/xml;q=0.9,*/*;q=0.8"\n  },\n'
+                         '  "credentials": "include"\n});')
+        self.assertEqual(douyin.read_cookie_input(browser_fetch), ("", None))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(douyin, "CONFIG_PATH", os.path.join(tmp, "c.json")):
+            for raw, hint in ((VIDEO_ID, "一串数字"), (PAGE_URL, "网址"), (browser_fetch, "fetch"),
+                              ("请求标头\n这里什么都没有", "不是 Cookie")):
+                with self.assertRaisesRegex(douyin.DouyinError, hint):
+                    douyin.set_cookie(raw)
+            self.assertEqual(douyin.load_config(), {})  # 贴错的东西不会被保存
+
+    def test_saved_agent_is_used_with_cookie(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(douyin, "CONFIG_PATH", os.path.join(tmp, "c.json")):
+            self.assertEqual(douyin.set_cookie(chrome_curl("cmd")), COOKIE)
+            self.assertEqual(douyin.load_config(), {"cookie": COOKIE, "user_agent": UA})
+            douyin.set_cookie(COOKIE)  # 只贴 Cookie 值时，不留下旧的 User-Agent
+            self.assertEqual(douyin.load_config(), {"cookie": COOKIE})
+        http = FakeHttp({share_url(VIDEO_ID): (200, {}, shell_page()),
+                         douyin.DETAIL_API: api_json({"status_code": 0, "aweme_detail": video_item()})})
+        douyin.fetch_item(VIDEO_ID, http, cookie=COOKIE, user_agent=UA)
+        headers = http.calls[-1][2]
+        self.assertEqual((headers["User-Agent"], headers["uifid"], headers["Cookie"]), (UA, "a1b2c3", COOKIE))
 
 
 if __name__ == "__main__":

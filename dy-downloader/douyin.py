@@ -317,6 +317,10 @@ def _from_web_api(aweme_id: str, http: Http, cookie: str) -> Dict[str, Any]:
     })
     body = r.text.strip()
     if r.status in (401, 403) or not body.startswith("{"):
+        # 实测：Cookie 里没有 UIFID 时，抖音回 403「Blocked by ArgusSecurityPlugin Uifid Not Found」
+        if "uifid" in body.lower():
+            raise NeedCookie("抖音说 Cookie 里缺少 UIFID 这一项。请登录抖音网页版后，"
+                             "按「设置」里的步骤重新复制完整的 Cookie。")
         raise NeedCookie("抖音拒绝了这次请求：填的 Cookie 可能过期了，或者复制得不完整。"
                          "请按「设置」里的步骤重新复制一份。")
     try:
@@ -616,6 +620,18 @@ def clean_cookie(cookie: Optional[str]) -> str:
     return text.encode("latin-1", "ignore").decode("latin-1").strip(" ;")
 
 
+def cookie_names(cookie: Optional[str]) -> List[str]:
+    return [part.split("=", 1)[0].strip() for part in (cookie or "").split(";") if "=" in part]
+
+
+def cookie_problem(cookie: Optional[str]) -> Optional[str]:
+    """粗查一下 Cookie 缺不缺抖音要的项；没发现问题就返回 None。"""
+    if cookie and "UIFID" not in cookie_names(cookie):
+        return ("这份 Cookie 里没有 UIFID 这一项，抖音很可能会拒绝。"
+                "如果解析时提示缺少 UIFID，请登录抖音网页版后重新复制一次。")
+    return None
+
+
 def load_config() -> Dict[str, Any]:
     try:
         with open(CONFIG_PATH, encoding="utf-8") as f:
@@ -673,8 +689,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.cookie is not None:
-        set_cookie(args.cookie)
-        print("Cookie 已保存。")
+        saved = set_cookie(args.cookie)
+        print("Cookie 已保存。" if saved else "Cookie 已删除。")
+        if cookie_problem(saved):
+            print("注意：" + cookie_problem(saved))
     text = " ".join(args.text)
     if not text:
         if args.cookie is not None:

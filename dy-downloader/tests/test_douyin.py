@@ -135,13 +135,19 @@ class FetchItemTest(unittest.TestCase):
         self.assertEqual(headers["Cookie"], "ttwid=abc; UIFID=def")
         self.assertEqual(headers["User-Agent"], douyin.DESKTOP_UA)
 
-    def test_web_api_blocked(self):
+    def test_web_api_blocked_without_uifid(self):
+        # 2026-12 实测：只带 ttwid 时抖音的原样回复
         http = FakeHttp({
             share_url(VIDEO_ID): (200, {}, shell_page()),
             douyin.DETAIL_API: (403, {}, b"Blocked by ArgusSecurityPlugin Uifid Not Found"),
         })
-        with self.assertRaisesRegex(douyin.NeedCookie, "过期"):
+        with self.assertRaisesRegex(douyin.NeedCookie, "缺少 UIFID"):
             douyin.fetch_item(VIDEO_ID, http, cookie="ttwid=abc")
+
+    def test_web_api_blocked_other_reason(self):
+        http = FakeHttp({share_url(VIDEO_ID): (200, {}, shell_page()), douyin.DETAIL_API: (403, {}, b"Forbidden")})
+        with self.assertRaisesRegex(douyin.NeedCookie, "过期"):
+            douyin.fetch_item(VIDEO_ID, http, cookie="ttwid=abc; UIFID=x")
 
     def test_web_api_empty_body(self):
         http = FakeHttp({share_url(VIDEO_ID): (200, {}, shell_page()), douyin.DETAIL_API: (200, {}, b"")})
@@ -239,6 +245,12 @@ class CookieTest(unittest.TestCase):
         self.assertEqual(douyin.clean_cookie("a=中文1"), "a=1")
         self.assertEqual(douyin.clean_cookie("   "), "")
         self.assertEqual(douyin.clean_cookie(None), "")
+
+    def test_names_and_problem(self):
+        self.assertEqual(douyin.cookie_names("ttwid=a=b; UIFID=c;  odin_tt=d"), ["ttwid", "UIFID", "odin_tt"])
+        self.assertIsNone(douyin.cookie_problem("ttwid=a; UIFID=c"))
+        self.assertIsNone(douyin.cookie_problem(""))
+        self.assertIn("UIFID", douyin.cookie_problem("ttwid=a; UIFID_TEMP=c"))
 
     def test_config_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(douyin, "CONFIG_PATH", os.path.join(tmp, "c.json")):
@@ -338,6 +350,12 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("--cookie", out)
         self.assertEqual(files, [])
+
+    def test_save_cookie_only(self):
+        code, out, files = self.run_cli(FakeHttp(), "--cookie", "Cookie: ttwid=abc")
+        self.assertEqual(code, 0)
+        self.assertIn("Cookie 已保存", out)
+        self.assertIn("UIFID", out)
 
     def test_no_link(self):
         code, out, _ = self.run_cli(FakeHttp(), "没有链接的文字")

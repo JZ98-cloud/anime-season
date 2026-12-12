@@ -137,7 +137,8 @@ def content_disposition(filename: str, attachment: bool) -> str:
 
 def settings_view() -> Dict[str, Any]:
     cookie = douyin.load_config().get("cookie") or ""
-    return {"cookie_set": bool(cookie), "cookie_items": cookie.count("=")}
+    return {"cookie_set": bool(cookie), "cookie_items": len(douyin.cookie_names(cookie)),
+            "warning": douyin.cookie_problem(cookie)}
 
 
 def _host_allowed(host_header: str) -> bool:

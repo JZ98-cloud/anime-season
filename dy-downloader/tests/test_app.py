@@ -71,7 +71,7 @@ class ServerTest(unittest.TestCase):
         self.assertIn("Cookie", data["errors"][0]["message"])
 
         status, settings = self.post_json("/api/settings", {"cookie": "Cookie: ttwid=abc; UIFID=secret-value"})
-        self.assertEqual(settings, {"cookie_set": True, "cookie_items": 2})
+        self.assertEqual(settings, {"cookie_set": True, "cookie_items": 2, "warning": None})
         status, headers, body = self.request("GET", "/api/settings")
         self.assertNotIn(b"secret-value", body)  # 网页永远拿不回 Cookie 本身
 
@@ -83,6 +83,13 @@ class ServerTest(unittest.TestCase):
         self.assertNotIn("douyinvod", json.dumps(data))  # 真实地址不交给浏览器
         api_call = [c for c in self.fake.calls if c[1].startswith(douyin.DETAIL_API)][-1]
         self.assertEqual(api_call[2]["Cookie"], "ttwid=abc; UIFID=secret-value")
+
+    def test_settings_warn_when_uifid_missing(self):
+        status, settings = self.post_json("/api/settings", {"cookie": "ttwid=abc; odin_tt=x"})
+        self.assertTrue(settings["cookie_set"])
+        self.assertIn("UIFID", settings["warning"])
+        status, settings = self.post_json("/api/settings", {"cookie": ""})
+        self.assertEqual(settings, {"cookie_set": False, "cookie_items": 0, "warning": None})
 
     def test_parse_images_and_errors_together(self):
         status, data = self.post_json("/api/parse", {

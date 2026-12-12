@@ -4,6 +4,7 @@
 # - 每月 15 日北京时间 03:41，或在 Actions 页面手动点 Run workflow 时：先从 AniList、bangumi-data 和 Bangumi
 #   重新抓取数据，检查通过后提交到仓库，再发布网站。检查没通过就什么都不改，网站继续用上一次的数据。
 # 每月跑一次而不是每季度一次：公开仓库 60 天没有新提交，GitHub 会自动停掉定时任务，每月一次的数据提交能让它一直有效。
+# 往年番剧（past/，1990–2024 年）不随每月更新变化。需要重建时，手动 Run workflow 并勾选「重建往年番剧数据」。
 name: 更新数据并发布网站
 
 on:
@@ -12,6 +13,11 @@ on:
   schedule:
     - cron: '41 19 14 * *'   # UTC 时间，即北京时间每月 15 日 03:41
   workflow_dispatch:
+    inputs:
+      past:
+        description: '重建往年番剧数据（1990–2024 年，约 20–30 分钟），这次不更新本季数据'
+        type: boolean
+        default: false
 
 concurrency:
   group: pages
@@ -20,7 +26,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90   # 平时 10 分钟左右；重建往年番剧数据约 30 分钟
     permissions:
       contents: write
     env:
@@ -34,31 +40,44 @@ jobs:
           python-version: '3.13'
 
       - name: 抓取并检查番剧数据
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && !inputs.past
         run: |
           python -m pip install --disable-pip-version-check --quiet pillow
           python -I tools/refresh.py "$RUNNER_TEMP/work" "$RUNNER_TEMP/out" data/anime.json
 
+      - name: 抓取并检查往年番剧数据
+        if: github.event_name == 'workflow_dispatch' && inputs.past
+        run: |
+          python -m pip install --disable-pip-version-check --quiet pillow
+          python -I tools/refresh.py --past "$RUNNER_TEMP/work" "$RUNNER_TEMP/out" past/anime.json
+
       - name: 提交新数据
         if: github.event_name != 'push'
         run: |
-          cp "$RUNNER_TEMP/out/data/anime.json" "$RUNNER_TEMP/out/data/meta.json" data/
-          rm -rf packs
-          cp -r "$RUNNER_TEMP/out/packs" packs
+          if [ -d "$RUNNER_TEMP/out/past" ]; then
+            rm -rf past
+            cp -r "$RUNNER_TEMP/out/past" past
+            what='往年番剧数据'
+          else
+            cp "$RUNNER_TEMP/out/data/anime.json" "$RUNNER_TEMP/out/data/meta.json" data/
+            rm -rf packs
+            cp -r "$RUNNER_TEMP/out/packs" packs
+            what='番剧数据'
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A data packs
+          git add -A data packs past
           if git diff --cached --quiet; then
             echo '数据没有变化'
           else
-            git commit -q -m "更新番剧数据 $(date +%F)"
+            git commit -q -m "更新${what} $(date +%F)"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
 
       - name: 整理网站文件
         run: |
           mkdir -p "$RUNNER_TEMP/site"
-          cp -r index.html sw.js manifest.webmanifest icons fonts data packs vocab "$RUNNER_TEMP/site/"
+          cp -r index.html sw.js manifest.webmanifest icons fonts data packs past vocab "$RUNNER_TEMP/site/"
 
       - uses: actions/upload-pages-artifact@v5
         with:

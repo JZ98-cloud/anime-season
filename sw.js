@@ -1,7 +1,8 @@
 // 新番季度表 offline cache.
-// The page and data/*.json are fetched from the network first (so a monthly data update shows up on the next visit)
+// The page, data/*.json and past/*.json are fetched from the network first (so a data update shows up on the next visit)
 // and fall back to the cached copy when offline or when the network has not answered within 4 seconds.
-// Cover packs, icons and fonts are served from the cache at once and refreshed in the background.
+// Cover packs (packs/, past/packs/), icons and fonts are served from the cache at once and refreshed in the background.
+// past/ (the 往年番剧 tab) is not precached: it is fetched the first time someone opens that tab or has marked a show from it.
 const CACHE = 'anime-season-standalone-v1';
 const SCOPE = new URL('./', self.location).href;
 const PAGE = SCOPE + 'index.html';
@@ -26,7 +27,7 @@ self.addEventListener('fetch', e => {
   if (/^vocab(?:[/?#]|$)/.test(req.url.slice(SCOPE.length))) return;
   const path = new URL(req.url).pathname;
   if (req.mode === 'navigate') e.respondWith(networkFirst(e, req, PAGE));
-  else if (/\/data\/[^/]+\.json$/.test(path) || path.endsWith('/index.html')) e.respondWith(networkFirst(e, req, req.url.split('?')[0]));
+  else if (/\/(data|past)\/[^/]+\.json$/.test(path) || path.endsWith('/index.html')) e.respondWith(networkFirst(e, req, req.url.split('?')[0]));
   else e.respondWith(cacheFirst(e, req));
 });
 

@@ -404,13 +404,13 @@ function vToday(){const d=new Date();if(!A.length)return loading('今日推荐')
  return h+todayAir()+upcoming()+askHTML()+'</div>'}
 function picks(){const t=todayKey(),ids=(daily&&daily.date===t?daily.ids:choose(new Set(),t+':0')).filter(id=>byId.has(id));
  const vis=ids.filter(id=>{const e=E[id];return!e||!e.sc&&(!e.st||e.st==='plan')}).map(id=>byId.get(id));
- if(!vis.length)return'<div class="hero msg lift"><p>今日之选，已尽数裁决。</p><button class="btn pri" data-act="more">再来一批</button></div>';
+ if(!vis.length)return'<div class="hero msg lift"><p>今天的推荐你都处理完了。</p><button class="btn pri" data-act="more">再来一批</button></div>';
  return`<div class="tgrid">${pick(vis[0],1)}${vis.length>1?`<div class="side"><h2>还可以看看</h2><div class="minis">${vis.slice(1).map(a=>pick(a,0)).join('')}</div></div>`:''}</div>`}
 function pick(a,hero,x){const e=E[a.id]||{},w=why(a),L=[];
  if(w.pre)L.push(`续作：前作《${esc(T(byId.get(w.pre)))}》你${E[w.pre].sc?'打了 '+E[w.pre].sc+' 分':'看过'}`);
  if(w.feat.length)L.push(`你偏爱 <b>${w.feat.map(esc).join(' · ')}</b>`);
  if(w.like&&hero)L.push(`和你打了 ${E[w.like].sc} 分的《${esc(T(byId.get(w.like)))}》很像`);
- return`<article class="${hero?'hero pick lift':'mini'}"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,hero?'<span class="stamp">命运<br>之选</span>':'')}</button>
+ return`<article class="${hero?'hero pick lift':'mini'}"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,hero?'<span class="stamp">今日<br>之选</span>':'')}</button>
  <div class="pb"><h3><button class="lk" data-act="open" data-id="${a.id}"><span>${esc(T(a))}</span></button></h3><p class="mt">${esc([seaName(a.s),FMT[a.f],a.stu[0],when(a)].filter(Boolean).join(' · '))}</p>
  ${L.slice(0,hero?3:1).map(l=>`<p class="why">${l}</p>`).join('')}${hero?`<div class="g">${a.g.concat(a.t.slice(0,4).map(t=>t[0])).map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
  <div class="acts">${e.st==='plan'?'<span class="ok">已在想看清单</span>':`<button class="btn pri" data-act="st" data-v="plan" data-id="${a.id}">想看</button>`}<button class="btn" data-act="st" data-v="x" data-id="${a.id}">不感兴趣</button></div></div>${x||''}</article>`}
@@ -418,7 +418,7 @@ function qrList(){const c=seaIdx(curSea());return A.filter(a=>!E[a.id]&&!skip.ha
 function qrCard(){const a=qrList()[0],n=model().n;
  if(!a)return'<div class="hero msg lift"><p>能快速打分的热门番都过了一遍。</p><button class="btn" data-act="qr-off">回到今日推荐</button></div>';
  const B=[['10','超爱 10',1],['8','不错 8'],['6','一般 6'],['drop','弃了'],['plan','想看'],['skip','没看过']];
- return`<article class="hero pick lift"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,'')}</button><div class="pb"><p class="kick2">汝可曾见证此作？</p><h3>${esc(T(a))}</h3>
+ return`<article class="hero pick lift"><button class="pc" data-act="open" data-id="${a.id}" aria-label="${esc(T(a))}">${cover(a,'')}</button><div class="pb"><p class="kick2">你看过这部吗？</p><h3>${esc(T(a))}</h3>
  <p class="mt">${esc([seaName(a.s),FMT[a.f],a.stu[0]].filter(Boolean).join(' · '))}</p><div class="g">${a.g.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
  <div class="qrb">${B.map(([v,l,p])=>`<button class="btn${p?' pri':''}" data-act="qr" data-v="${v}" data-id="${a.id}">${l}</button>`).join('')}</div>
  <p class="mt">${n<3?`再标记 ${3-n} 部就能生成推荐`:`已经标记了 ${n} 部，推荐会越来越准`}</p></div></article>`}

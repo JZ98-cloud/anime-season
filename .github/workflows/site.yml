@@ -77,7 +77,7 @@ jobs:
       - name: 整理网站文件
         run: |
           mkdir -p "$RUNNER_TEMP/site"
-          cp -r index.html sw.js manifest.webmanifest icons fonts data packs past vocab "$RUNNER_TEMP/site/"
+          cp -r index.html sw.js manifest.webmanifest icons fonts data packs past vocab licenses "$RUNNER_TEMP/site/"
 
       - uses: actions/upload-pages-artifact@v5
         with:

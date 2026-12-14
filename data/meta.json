@@ -1,5 +1,5 @@
 {
- "date": "2026-12-10",
+ "date": "2026-12-15",
  "newest_season": "2027-WINTER",
  "seasons": {
   "2025-WINTER": 83,
@@ -10,13 +10,13 @@
   "2026-SPRING": 90,
   "2026-SUMMER": 98,
   "2026-FALL": 100,
-  "2027-WINTER": 77
+  "2027-WINTER": 78
  },
- "total": 833,
- "with_chinese_title": 727,
- "with_bangumi": 774,
- "with_cover": 833,
- "previous_total": 728,
- "added": 105,
+ "total": 834,
+ "with_chinese_title": 729,
+ "with_bangumi": 776,
+ "with_cover": 834,
+ "previous_total": 833,
+ "added": 1,
  "gone": []
 }

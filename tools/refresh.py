@@ -50,7 +50,7 @@ Q = '''query($season:MediaSeason,$year:Int,$page:Int){Page(page:$page,perPage:50
 media(season:$season,seasonYear:$year,type:ANIME,isAdult:false,countryOfOrigin:"JP",format_in:[TV,TV_SHORT,ONA,MOVIE],sort:POPULARITY_DESC){
 id idMal title{romaji native english} format status episodes duration startDate{year month day} endDate{year month day} source genres
 tags{name rank isMediaSpoiler isGeneralSpoiler category} studios(isMain:true){nodes{name}} averageScore popularity
-coverImage{large color} description(asHtml:false) airingSchedule(perPage:1){nodes{airingAt}}}}}'''
+coverImage{large color} description(asHtml:false) airingSchedule(perPage:50){nodes{episode airingAt}}}}}'''
 media = {}
 for sea in ([] if PAST else SEASONS):
     p = f'{W}/anilist/{sea}.json'
@@ -197,6 +197,16 @@ def clean(s, n=420):
     s = html.unescape(re.sub(r'<[^>]+>', '', s or '')).replace('\r', '')
     s = re.sub(r'\(Source:[^)]*\)', '', s); s = re.sub(r'\[Written by[^\]]*\]', '', s); s = re.sub(r'\n{2,}', '\n', s).strip()
     return s if len(s) <= n else s[:n].rstrip() + '…'
+def sched(m, ep):
+    # air: the first airing time. k: how many episodes come out within 20 hours of it, 2 for a double premiere,
+    # every episode for a Netflix-style drop or a one-day marathon (the page then stops counting it as weekly).
+    # z: when episode ep (the last, as far as the page knows) airs, if the schedule reaches it, so a run with break
+    # weeks ends on the real date.
+    ns = [n for n in ((m.get('airingSchedule') or {}).get('nodes') or []) if n and n.get('airingAt')]
+    if not ns: return None, 1, None
+    ts = sorted(n['airingAt'] for n in ns)
+    z = [n['airingAt'] for n in ns if ep and n.get('episode') == ep]
+    return ts[0], sum(1 for t in ts if t - ts[0] < 20 * 3600), (z[0] if z else None)
 def ymd(d):
     if not d or not d.get('year') or not d.get('month'): return None
     return f"{d['year']:04d}-{d['month']:02d}" + (f"-{d['day']:02d}" if d.get('day') else '')
@@ -213,13 +223,16 @@ for sea in GROUPS:
         tags = [[T[t['name']], t['rank']] for t in sorted(m['tags'], key=lambda t: -t['rank'])
                 if t['name'] in T and t['rank'] >= 55 and not t['isMediaSpoiler'] and not t['isGeneralSpoiler'] and t['category'] != 'Sexual Content'][:10]
         r = b.get('rating') or {}
+        ep = m['episodes'] or (b.get('eps') or None); air, k, z = sched(m, ep)
         rec = {'id': m['id'], 'mal': m['idMal'], 'bgm': int(bid) if bid and b.get('id') else None, 's': sea_of(m) if PAST else sea, 'zh': zh or None,
                'ja': m['title']['native'], 'ro': m['title']['romaji'], 'en': m['title']['english'], 'f': m['format'], 'st': m['status'],
-               'ep': m['episodes'] or (b.get('eps') or None), 'dur': m['duration'], 'src': SRC.get(m['source'] or 'OTHER', '其他'),
-               'd': ymd(m['startDate']), 'e': ymd(m['endDate']), 'air': ((m.get('airingSchedule') or {}).get('nodes') or [{}])[0].get('airingAt'),
+               'ep': ep, 'dur': m['duration'], 'src': SRC.get(m['source'] or 'OTHER', '其他'),
+               'd': ymd(m['startDate']), 'e': ymd(m['endDate']), 'air': air,
                'g': [G[g] for g in m['genres'] if g in G], 't': tags, 'stu': [n['name'] for n in m['studios']['nodes']][:2],
                'as': m['averageScore'], 'bs': r.get('score') or None, 'bn': r.get('total') or 0, 'pop': m['popularity'],
                'c': (m.get('coverImage') or {}).get('color'), 'sum': summ, 'sl': sl}
+        if k > 1: rec['k'] = k
+        if z and z > air and m['status'] not in ('FINISHED', 'CANCELLED'): rec['z'] = z
         if PAST: rec['pk'] = sea
         p = covers.get(m['id'])
         if p:
